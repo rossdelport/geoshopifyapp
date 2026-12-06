@@ -63,6 +63,37 @@ export function rossTime(iso: string, call = CALL): string {
   return `${day}, ${time}`;
 }
 
+/** "Mon 7 Dec, 10:00 am" in Ross's time zone: short enough to show in full in a phone's inbox, so it leads his email's subject. */
+export function rossTimeShort(iso: string, call = CALL): string {
+  const d = new Date(iso);
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-AU", { timeZone: call.timeZone, weekday: "short", day: "numeric", month: "short" }).formatToParts(d).map((x) => [x.type, x.value]),
+  );
+  const time = new Intl.DateTimeFormat("en-AU", { timeZone: call.timeZone, hour: "numeric", minute: "2-digit" }).format(d);
+  return `${p.weekday} ${p.day} ${p.month}, ${time}`;
+}
+
+/**
+ * The call's time where the person booked from, from their browser's time zone: "1:00 pm in Sydney", with the day too
+ * when it's another day there. Null when the zone is unknown or the clock reads the same as Perth's.
+ */
+export function theirTime(iso: string, timeZone: unknown, call = CALL): string | null {
+  const tz = String(timeZone ?? "").trim();
+  if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$/.test(tz)) return null;
+  const d = new Date(iso);
+  let day: string, time: string;
+  try {
+    day = new Intl.DateTimeFormat("en-AU", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(d);
+    time = new Intl.DateTimeFormat("en-AU", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(d);
+  } catch {
+    return null; // not a real time zone
+  }
+  const [rossDay, rossClock] = rossTime(iso, call).split(", ");
+  if (time === rossClock && day === rossDay) return null;
+  const place = tz.split("/").pop()!.replace(/_/g, " ");
+  return `${day === rossDay ? "" : `${day}, `}${time} in ${place}`;
+}
+
 /**
  * The two questions above the times (Ross, 6 Nov 2026): "do you have a shopify brand?" (yes or no) and how much the
  * store sells a month. Only a Shopify brand selling A$5,000 or more a month sees the times; anyone else gets a kind

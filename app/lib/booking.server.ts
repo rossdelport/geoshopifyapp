@@ -10,7 +10,8 @@ import { emailConfigured, sendEmailMessage } from "./email.server";
 import { normalizeEmail } from "./check-lead.server";
 import { hashIp } from "./public-form.server";
 import { SITE } from "./tools/site";
-import { BOOK_ERRORS, CALL, fitSales, openSlots, rossTime, type Busy } from "./booking";
+import { BOOK_ERRORS, CALL, fitSales, openSlots, rossTime, rossTimeShort, theirTime, type Busy } from "./booking";
+import { publicCheck, summarise } from "./heatmap";
 import { bookingNiche, vslPath } from "./vsl/pages";
 import { saveBooking } from "./book-stats.server";
 import type { AdTags } from "./book-stats";
@@ -152,10 +153,24 @@ export interface BookInput {
   shopify?: unknown; // "yes" or "no": do they have a Shopify brand?
   sales?: unknown; // how much the store sells a month, a value from SALES
   niche?: unknown; // a niche page's slug (/book?for=<slug>, app/lib/vsl/pages.ts): books without the store questions
+  map?: unknown; // the free map check they booked from (/visibility's "Book a call" button, /book?map=<id>)
+  tz?: unknown; // the person's time zone from their browser ("Australia/Sydney"), to tell Ross the time where they are
   honeypot?: unknown;
   from?: Record<string, unknown>; // the ad's utm_* tags, for Ross's email
   ad?: AdTags; // the same tags, for the ad chart on the admin Overview
   ip: string | null;
+}
+
+/** The free map check a booking came from, if the id is one of ours: their phone and a one-line result for Ross. */
+async function mapCheck(id: unknown): Promise<{ id: string; phone: string; result: string } | null> {
+  const s = String(id ?? "");
+  if (!/^[a-z0-9]{20,40}$/i.test(s)) return null;
+  const row = await db.heatmapCheck.findUnique({ where: { id: s } }).catch(() => null);
+  if (!row) return null;
+  const who = row.business ?? `“${row.query}”`;
+  const sum = summarise(publicCheck(row).ranks);
+  const result = row.status === "done" ? `${who}, top 3 in ${sum.top3} of ${sum.checked} spots` : `${who} (no finished map)`;
+  return { id: row.id, phone: row.phone, result };
 }
 
 export async function bookCall(input: BookInput, now = new Date()): Promise<{ status: number; result: BookResult }> {
@@ -173,9 +188,15 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
   // Everyone else only sees the times as a Shopify brand selling A$5,000 or more a month, so anything else is refused.
   const sales = niche ? null : fitSales(input.shopify, input.sales);
   if (!niche && !sales) return fail(400, BOOK_ERRORS.questions);
-  const about = niche ? [`Website: ${store}`, `Business: ${niche.label}`, `From the page: ${SITE}${vslPath(niche.slug)}`] : [`Store: ${store}`, "Shopify brand: Yes", `Sells a month: ${sales}`];
   // A bot filled the hidden field: say yes and book nothing.
   if (String(input.honeypot ?? "").trim()) return { status: 200, result: { ok: true, start, email } };
+  // Booked from the free map check (Ross, 6 Dec 2026): his map email went out before they picked a time, so the
+  // booking carries their phone and map result, and Ross has it all in one email.
+  const map = await mapCheck(input.map);
+  const about = niche
+    ? [`Website: ${store}`, ...(map ? [] : [`Business: ${niche.label}`, `From the page: ${SITE}${vslPath(niche.slug)}`])]
+    : [`Store: ${store}`, "Shopify brand: Yes", `Sells a month: ${sales}`];
+  if (map) about.push(`Phone: ${map.phone}`, `Free map check: ${map.result}`, `Their map: ${SITE}/visibility?r=${map.id}`);
 
   const ip = hashIp(input.ip);
   const dayAgo = now.getTime() - 86_400_000;
@@ -200,7 +221,7 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
   // Keep the call and the answers for Admin > Calls (Ross, 6 Nov 2026: "please store that information too").
   const ad = input.ad;
   // A niche page's booking keeps the page in place of a sales answer, which Admin > Calls shows as it is.
-  const call = { startsAt: new Date(start), name, email, store, sales: niche ? `${niche.label} page` : String(input.sales) };
+  const call = { startsAt: new Date(start), name, email, store, sales: map ? "Map check" : niche ? `${niche.label} page` : String(input.sales) };
   const from = { utmSource: ad?.utmSource ?? null, utmCampaign: ad?.utmCampaign ?? null, utmContent: ad?.utmContent ?? null, referrer: ad?.referrer ?? null };
   await db.callBooking.create({ data: { ...call, ...from } }).catch((err) => console.error("[book] booked, but could not save it for Admin > Calls", err));
   if (ad) await saveBooking(ad, niche ? null : String(input.sales), now).catch((err) => console.error("[book] booked, but could not count it for the ad chart", err));
@@ -213,16 +234,23 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
       .map(([k, v]) => `${k}=${v}`)
       .join(", ");
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-    const lines = [`<b>When:</b> ${rossTime(start)} (your time)`, `<b>Name:</b> ${esc(name)}`, `<b>Email:</b> ${esc(email)}`, ...about.map((l) => {
+    const lines = [`<b>Name:</b> ${esc(name)}`, `<b>Email:</b> ${esc(email)}`, ...about.map((l) => {
       const [key, ...rest] = l.split(": ");
       return `<b>${key}:</b> ${esc(rest.join(": "))}`;
     })];
     if (ad) lines.push(`<b>Came from:</b> ${esc(ad)}`);
+    // The day and time first, big, and at the start of the subject, so Ross sees it at a glance (Ross, 6 Dec 2026:
+    // "include ... what time and date in the email so i can see it at a glance").
+    const theirs = theirTime(start, input.tz);
+    const when = [
+      `<p style="margin:0;font-size:24px;font-weight:700">${rossTime(start)}</p>`,
+      `<p style="margin:4px 0 16px;color:#555">Your time (Perth).${theirs ? ` For them it's ${esc(theirs)}.` : ""} It's in your Google Calendar with a Meet link.</p>`,
+    ].join("");
     await sendEmailMessage({
       to: [env.alertEmail],
       from: BOOKING_FROM,
-      subject: `New call booked: ${name}, ${rossTime(start)}`,
-      html: `<p>Someone booked a call on rankwithross.com.au/book. It's in your Google Calendar with a Meet link.</p><p>${lines.join("<br>")}</p>`,
+      subject: `${rossTimeShort(start)}: call booked with ${name}`,
+      html: `${when}<p>${lines.join("<br>")}</p>`,
     }).catch((err) =>
       console.error("[book] booked, but the email to Ross failed", err),
     );

@@ -21,6 +21,7 @@ const h = vi.hoisted(() => {
     emails: [] as unknown[][],
     counted: [] as Record<string, unknown>[],
     calls: [] as Record<string, unknown>[],
+    maps: {} as Record<string, Record<string, unknown>>,
   };
 });
 
@@ -36,6 +37,9 @@ vi.mock("../app/db.server", () => ({
     callBooking: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => h.calls.push(data)),
     },
+    heatmapCheck: {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => h.maps[where.id] ?? null),
+    },
   },
 }));
 vi.mock("../app/lib/email.server", async (importOriginal) => ({
@@ -50,7 +54,7 @@ vi.mock("../app/lib/email.server", async (importOriginal) => ({
   }),
 }));
 
-import { CALL, SALES, fitSales, openSlots, rossTime } from "../app/lib/booking";
+import { CALL, SALES, fitSales, openSlots, rossTime, rossTimeShort, theirTime } from "../app/lib/booking";
 import { bookCall, connectCalendar, consentUrl, freeSlots } from "../app/lib/booking.server";
 import { env } from "../app/lib/env.server";
 import { action, loader } from "../app/routes/book";
@@ -86,6 +90,7 @@ beforeEach(() => {
   h.emails = [];
   h.counted = [];
   h.calls = [];
+  h.maps = {};
   env.googleClientId = "client-id";
 });
 
@@ -126,6 +131,7 @@ describe("free times", () => {
 
   it("read in Ross's own time for his email", () => {
     expect(rossTime("2026-11-03T04:00:00.000Z")).toBe("Tuesday 3 November, 12:00 pm");
+    expect(rossTimeShort("2026-12-07T02:00:00.000Z")).toBe("Mon 7 Dec, 10:00 am");
   });
 });
 
@@ -287,7 +293,10 @@ describe("booking a call", () => {
     const [to, subject, html, from] = h.emails[0] as [string[], string, string, string];
     expect(to).toEqual(["ross@geo.test"]);
     expect(from).toBe("Rank with Ross <ross@rankwithross.com.au>"); // Ross's own address (19 Nov 2026)
-    expect(subject).toBe("New call booked: Jane Smith, Wednesday 4 November, 9:00 am");
+    // the day and time lead the subject and the email (Ross, 6 Dec 2026: "so i can see it at a glance")
+    expect(subject).toBe("Wed 4 Nov, 9:00 am: call booked with Jane Smith");
+    expect(html.startsWith('<p style="margin:0;font-size:24px;font-weight:700">Wednesday 4 November, 9:00 am</p>')).toBe(true);
+    expect(html).toContain("Your time (Perth). It's in your Google Calendar with a Meet link.");
     expect(html).toContain("utm_source=facebook, utm_campaign=waitlist");
     expect(html).toContain("<b>Shopify brand:</b> Yes<br><b>Sells a month:</b> A$20,000 to A$50,000");
   });
@@ -475,5 +484,65 @@ describe("booking from a niche page", () => {
     const res = await action({ request: new Request("https://geo.test/book", { method: "POST", body, headers: { Origin: "https://geo.test", "Content-Type": "application/x-www-form-urlencoded" } }), params: {}, context: {} } as unknown as ActionFunctionArgs);
     expect(await (res as Response).json()).toMatchObject({ ok: true });
     expect(String(h.events[0].body.description)).toContain("Business: Solar and battery installer");
+  });
+
+  it("tells Ross the time where they are too", () => {
+    // 10:00 am in Perth on Monday 7 December is 1:00 pm in Sydney (summer time)
+    expect(theirTime("2026-12-07T02:00:00.000Z", "Australia/Sydney")).toBe("1:00 pm in Sydney");
+    expect(theirTime("2026-12-07T02:00:00.000Z", "America/New_York")).toBe("Sunday 6 December, 9:00 pm in New York");
+    expect(theirTime("2026-12-07T02:00:00.000Z", "Australia/Perth")).toBeNull(); // same as Ross's
+    expect(theirTime("2026-12-07T02:00:00.000Z", "Asia/Singapore")).toBeNull(); // the same clock
+    for (const bad of ["", null, "Not/AZone", "<script>", "UTC"]) expect(theirTime("2026-12-07T02:00:00.000Z", bad)).toBeNull();
+  });
+
+  it("puts the call's day and time first, with their time, in Ross's email", async () => {
+    const start = openSlots(NOW, [])[0]; // Tuesday 3 November, 12:00 pm in Perth
+    expect((await bookCall({ ...broker, start, tz: "Australia/Brisbane", ip: "203.0.113.93" }, NOW)).status).toBe(200);
+    const [, subject, html] = h.emails[0] as [string[], string, string];
+    expect(subject).toBe("Tue 3 Nov, 12:00 pm: call booked with Sam Lee");
+    expect(html).toContain(">Tuesday 3 November, 12:00 pm</p>");
+    expect(html).toContain("Your time (Perth). For them it's 2:00 pm in Brisbane.");
+  });
+
+  it("brings their phone and map result into the email when they booked from the free map check (Ross, 6 Dec 2026)", async () => {
+    h.maps.cmxbo04ug001vo83bxc0wrguw = {
+      id: "cmxbo04ug001vo83bxc0wrguw",
+      phone: "0499 101 385",
+      query: "Dial Up Plumbing",
+      business: "Dial Up Plumbing Sydney",
+      status: "done",
+      points: Array.from({ length: 49 }, (_, i) => (i < 5 ? 2 : 0)),
+      rivals: [],
+      lat: -33.87,
+      lng: 151.21,
+      finishedAt: new Date(),
+    };
+    const ad = { utmSource: "facebook", utmMedium: "form", utmCampaign: "trial", utmContent: null, utmTerm: null, fbclid: false, referrer: null };
+    const out = await bookCall({ ...broker, niche: "business", map: "cmxbo04ug001vo83bxc0wrguw", ip: "203.0.113.94", ad }, NOW);
+    expect(out.status).toBe(200);
+    const description = String(h.events[0].body.description);
+    expect(description).toContain("Phone: 0499 101 385\nFree map check: Dial Up Plumbing Sydney, top 3 in 5 of 49 spots\nTheir map: https://rankwithross.com.au/visibility?r=cmxbo04ug001vo83bxc0wrguw");
+    expect(description).not.toContain("From the page"); // they came from the map, not the /for/business page
+    expect(h.calls[0]).toMatchObject({ sales: "Map check" });
+    const html = String(h.emails[0][2]);
+    expect(html).toContain("<b>Phone:</b> 0499 101 385");
+    expect(html).toContain("<b>Free map check:</b> Dial Up Plumbing Sydney, top 3 in 5 of 49 spots");
+    // a map id that isn't ours, or isn't an id, is left out
+    for (const map of ["cnotarealidatall0000000000", "../etc", "x"]) {
+      h.events = [];
+      h.emails = [];
+      await bookCall({ ...broker, niche: "business", map, start: openSlots(NOW, [])[1], ip: `203.0.113.${map.length}` }, NOW);
+      expect(String(h.events[0].body.description)).toContain("From the page: https://rankwithross.com.au/for/business");
+      expect(String(h.emails[0][2])).not.toContain("Phone:");
+    }
+  });
+
+  it("sends the map's id and their time zone from the pages", () => {
+    const book = readFileSync(join(ROOT, "app/home/book.html"), "utf8");
+    expect(book).toContain("if (tz) body.set('tz', tz);");
+    expect(book).toContain("if (mapId) body.set('map', mapId.slice(0, 40));");
+    const vis = readFileSync(join(ROOT, "app/home/visibility.html"), "utf8");
+    expect(vis).toContain("if (mapId) to.set('map', mapId);");
+    expect(vis).toContain("bookLink(c.id);");
   });
 });

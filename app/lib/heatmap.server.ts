@@ -493,6 +493,8 @@ export function heatmapNoticeEmail(row: HeatmapCheck): { subject: string; html: 
     rivals.length ? `<p><b>In the top 3 most:</b> ${rivals.map((r) => `${esc(r.name)} (${r.spots} ${r.spots === 1 ? "spot" : "spots"})`).join(", ")}</p>` : "",
     row.business && row.status !== "capped" ? `<p><a href="${SITE}/visibility?r=${row.id}">Open their map</a></p>` : "",
     `<p><b>Came from:</b> ${esc(adName(row))}</p>`,
+    // Their map has a "Book a call" button, and this email goes before they can press it (Ross, 6 Dec 2026).
+    row.status === "done" ? `<p>If they book a call, a second email gives you the day and time.</p>` : "",
     `<p style="color:#666">${esc(perth(row.createdAt))}, Perth time. Everyone who used the check is in <a href="${SITE}/dash/admin/maps">Admin, Map checks</a>.</p>`,
   ];
   return { subject, html: lines.filter(Boolean).join("\n") };
