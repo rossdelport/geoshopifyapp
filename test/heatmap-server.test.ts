@@ -91,8 +91,9 @@ vi.mock("../app/lib/treg.server", () => ({
   tregCall: vi.fn(async (endpoint: string, opts: { body: unknown }) => {
     h.calls.push({ endpoint, body: opts.body });
     if (endpoint === "serper.google.serp.places") {
-      if (h.places instanceof Error) throw h.places;
-      return h.places;
+      const out = typeof h.places === "function" ? (h.places as (body: unknown) => unknown)(opts.body) : h.places;
+      if (out instanceof Error) throw out;
+      return out;
     }
     if (endpoint === "dataforseo.x.business-data-google-my-business-info-live") {
       if (!h.info) throw new Error("no answer");
@@ -182,6 +183,28 @@ describe("the business box, while they type", () => {
     // ten minutes on, Google is asked again
     await suggestBusinesses("perth solar panel clean", "1.2.3.4", Date.now() + 11 * 60_000);
     expect(h.calls).toHaveLength(2);
+  });
+
+  it("also searches Google from their own city, so a business with no address and no reviews still shows", async () => {
+    // Ross, 6 Dec 2026: a Perth lawn care business with no address and no reviews only came up searched from Perth
+    const SCARBOROUGH = { title: "Coochie HydroGreen Scarborough", category: "Lawn care service", cid: "3162" };
+    const GOLD_COAST = { title: "Coochie Hydrogreen Southport/Nerang - Lawn Care Gold Coast", rating: 5, ratingCount: 22, category: "Lawn care service", cid: "4730" };
+    h.places = (body: { location?: string }) => ({ places: body.location ? [SCARBOROUGH] : [GOLD_COAST] });
+    const list = await suggestBusinesses("Coochie HydroGreen Scarborough", "1.2.3.4", Date.now(), "Australia/Perth");
+    expect(list.map((c) => c.cid)).toEqual(["3162", "4730"]);
+    expect(h.calls).toEqual([
+      { endpoint: "serper.google.serp.places", body: { q: "Coochie HydroGreen Scarborough", gl: "au", hl: "en", location: "Perth, Western Australia, Australia" } },
+      { endpoint: "serper.google.serp.places", body: { q: "Coochie HydroGreen Scarborough", gl: "au", hl: "en" } },
+    ]);
+    // they tap it and press the button: the same look-up, from memory, starts their map
+    const out = await startCheck(input({ business: "Coochie HydroGreen Scarborough", cid: "3162", asked: "Coochie HydroGreen Scarborough", keyword: "", timeZone: "Australia/Perth" }));
+    expect(out.result).toMatchObject({ ok: true, state: "running" });
+    expect(row((out.result as { id: string }).id)).toMatchObject({ cid: "3162", business: "Coochie HydroGreen Scarborough", address: null, lat: null });
+    expect(h.calls).toHaveLength(2);
+    // one of the two searches failing still shows the other's businesses
+    forgetLookups();
+    h.places = (body: { location?: string }) => (body.location ? new Error("timeout") : { places: [GOLD_COAST] });
+    expect((await suggestBusinesses("coochie hydrogreen", "1.2.3.4", Date.now(), "Australia/Perth")).map((c) => c.cid)).toEqual(["4730"]);
   });
 
   it("waits for 3 letters, and shows nothing when Google doesn't answer", async () => {

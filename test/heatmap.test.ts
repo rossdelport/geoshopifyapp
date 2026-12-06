@@ -30,6 +30,7 @@ import {
   gridPoints,
   headline,
   mapView,
+  mergeCandidates,
   parseInfo,
   parseMapItems,
   parsePlaces,
@@ -37,6 +38,7 @@ import {
   rankOf,
   resultLine,
   roundCentre,
+  searchFrom,
   summarise,
   sureMatch,
   topRivals,
@@ -147,6 +149,34 @@ describe("finding the business", () => {
     expect(sureMatch("Bobs Pies and Cakes Midland", [{ ...list[0], name: "Bob's Pies & Cakes", cid: "9" }])?.cid).toBe("9");
     // one business that isn't the name typed is never picked for them
     expect(sureMatch("Bobs Bakery Perth", [{ ...list[0], name: "Bobby's Bake House", cid: "9" }])).toBeNull();
+  });
+
+  it("searches Google from the main city of an Australian browser's time zone, and from nowhere in particular otherwise", () => {
+    expect(searchFrom("Australia/Perth")).toBe("Perth, Western Australia, Australia");
+    expect(searchFrom("Australia/Sydney")).toBe("Sydney, New South Wales, Australia");
+    expect(searchFrom("Australia/Canberra")).toBe("Sydney, New South Wales, Australia");
+    expect(searchFrom("Australia/Melbourne")).toBe("Melbourne, Victoria, Australia");
+    expect(searchFrom("Australia/Brisbane")).toBe("Brisbane, Queensland, Australia");
+    expect(searchFrom("Australia/Lindeman")).toBe("Brisbane, Queensland, Australia");
+    expect(searchFrom("Australia/Adelaide")).toBe("Adelaide, South Australia, Australia");
+    expect(searchFrom("Australia/Broken_Hill")).toBe("Adelaide, South Australia, Australia");
+    expect(searchFrom("Australia/Darwin")).toBe("Darwin, Northern Territory, Australia");
+    expect(searchFrom("Australia/Hobart")).toBe("Hobart, Tasmania, Australia");
+    for (const no of ["Europe/London", "Pacific/Auckland", "Australia/", "Australia/Atlantis", "", null, undefined, 42, { tz: "Australia/Perth" }]) expect(searchFrom(no)).toBeNull();
+  });
+
+  it("puts two look-ups together: each business once, the best match for the words typed first, at most 5", () => {
+    const at = (name: string, cid: string) => ({ cid, name, address: null, lat: null, lng: null, rating: null, reviews: null, category: "Lawn care service" });
+    // Ross, 6 Dec 2026: searched from Perth, the Scarborough franchise came up; searched from anywhere, only others did
+    const perth = [at("Coochie HydroGreen Scarborough", "3162"), at("Coochie HydroGreen Ellenbrook", "5035")];
+    const anywhere = [at("Coochie Hydrogreen Southport/Nerang - Lawn Care Gold Coast", "4730"), at("Coochie HydroGreen Ellenbrook", "5035")];
+    expect(mergeCandidates("Coochie Hydrogree Scarborough Wa", [anywhere, perth]).map((c) => c.cid)).toEqual(["3162", "4730", "5035"]);
+    expect(mergeCandidates("coochie hydrogreen", [perth, anywhere]).map((c) => c.cid)).toEqual(["3162", "5035", "4730"]);
+    const many = Array.from({ length: 8 }, (_, i) => at(`Plumber ${i}`, `p${i}`));
+    expect(mergeCandidates("plumber", [many.slice(0, 5), many.slice(3)])).toHaveLength(5);
+    expect(mergeCandidates("plumber", [[], []])).toEqual([]);
+    // one look-up (a browser outside Australia) keeps Google's order
+    expect(mergeCandidates("coochie hydrogreen scarborough", [[anywhere[0], perth[0]]]).map((c) => c.cid)).toEqual(["4730", "3162"]);
   });
 
   it("reads where a hidden-address business is, and only ever uses it rounded to about 1 km", () => {
@@ -434,14 +464,14 @@ describe("rankwithross.com.au/visibility, the page", () => {
     await send({ intent: "pick", id: "abc12345", cid: "99" });
     expect(vi.mocked(pickBusiness).mock.calls.at(-1)).toEqual(["abc12345", "99"]);
     // the profile they tapped in the list, and the words that brought it up, go along
-    await send({ first: "Sam", phone: "0400 123 456", business: "Smith Plumbing", cid: "99", asked: "smith plumb" });
-    expect(vi.mocked(startCheck).mock.calls.at(-1)![0]).toMatchObject({ business: "Smith Plumbing", cid: "99", asked: "smith plumb", keyword: null });
+    await send({ first: "Sam", phone: "0400 123 456", business: "Smith Plumbing", cid: "99", asked: "smith plumb", tz: "Australia/Perth" });
+    expect(vi.mocked(startCheck).mock.calls.at(-1)![0]).toMatchObject({ business: "Smith Plumbing", cid: "99", asked: "smith plumb", keyword: null, timeZone: "Australia/Perth" });
 
     // while they type: the matching Google profiles, to our own page only
-    const typing = await send({ intent: "find", q: "smith plumb" }, { "x-real-ip": "1.2.3.4" });
+    const typing = await send({ intent: "find", q: "smith plumb", tz: "Australia/Perth" }, { "x-real-ip": "1.2.3.4" });
     expect(await typing.json()).toEqual({ ok: true, list: [{ cid: "99", name: "Smith Plumbing", address: "1 High St, Joondalup WA 6027", rating: 4.8, reviews: 12, category: "Plumber" }] });
     expect(typing.headers.get("cache-control")).toBe("no-store");
-    expect(vi.mocked(suggestBusinesses).mock.calls.at(-1)).toEqual(["smith plumb", "1.2.3.4"]);
+    expect(vi.mocked(suggestBusinesses).mock.calls.at(-1)).toEqual(["smith plumb", "1.2.3.4", expect.any(Number), "Australia/Perth"]);
     expect((await send({ intent: "find", q: "smith plumb" }, { origin: "https://evil.example" })).status).toBe(403);
     expect(vi.mocked(suggestBusinesses)).toHaveBeenCalledTimes(1);
 
