@@ -899,6 +899,7 @@ model HeatmapCheck {
   placeId     String?
   business    String? // its name on Google
   address     String? // null when the business hides its address
+  suburb      String? // only for a business that hides its address: the suburb they typed, the middle of their map
   category    String?
   rating      Float?
   reviews     Int?

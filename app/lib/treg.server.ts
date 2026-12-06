@@ -24,6 +24,7 @@ const PRICES: Record<string, number> = {
   "dataforseo.x.ai-optimization-perplexity-llm-responses-live": 0.0059,
   "cloro.ai-search.perplexity.answer": 0.0024,
   "litescrape.google.serp.ai_overview": 0.00015,
+  "litescrape.google.serp.maps": 0.00015, // the suburb search of the free Google Maps check
   "anyapi.google.serp.ai_overview": 0.0018,
   "dataforseo.x.ai-optimization-claude-llm-responses-live": 0.0245,
   "dataforseo.google.keywords.volume": 0.09,

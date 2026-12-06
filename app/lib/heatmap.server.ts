@@ -32,10 +32,12 @@ import {
   INFO_ENDPOINT,
   MAPS_ENDPOINT,
   SPOTS,
+  SUBURB_ENDPOINT,
   cleanBusiness,
   cleanFirstName,
   cleanKeyword,
   cleanPickedKeyword,
+  cleanSuburb,
   coordinate,
   fallbackKeyword,
   gridPoints,
@@ -43,11 +45,13 @@ import {
   parseInfo,
   parseMapItems,
   parsePlaces,
+  parseSuburb,
   publicCheck,
   rankOf,
   resultLine,
   roundCentre,
   searchFrom,
+  suburbSearches,
   summarise,
   sureMatch,
   topRivals,
@@ -78,12 +82,14 @@ function envNumber(name: string, fallback: number): number {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-type Field = "name" | "phone" | "business";
+type Field = "name" | "phone" | "business" | "suburb";
 /** A business to choose from, as the page shows it (no map position). */
 export type PublicCandidate = Pick<Candidate, "cid" | "name" | "address" | "rating" | "reviews" | "category">;
 export type StartResult =
   | { ok: true; state: "running" | "capped"; id: string }
   | { ok: true; state: "pick"; id: string; candidates: PublicCandidate[] }
+  // The business they chose hides its address on Google: which suburb are they based in?
+  | { ok: true; state: "suburb"; id: string; business: PublicCandidate }
   | { ok: false; error: string; field?: Field };
 type Out = { status: number; result: StartResult };
 
@@ -100,6 +106,8 @@ export interface StartInput {
   asked?: unknown;
   /** Their browser's time zone (e.g. "Australia/Perth"): Google is also searched from that city. */
   timeZone?: unknown;
+  /** Only for a business that hides its address on Google: the suburb they're based in, the middle of their map. */
+  suburb?: unknown;
   honeypot?: string | null;
   ad: AdTags;
   ip: string | null;
@@ -197,6 +205,7 @@ export async function startCheck(input: StartInput, now = new Date()): Promise<O
   const cid = typeof input.cid === "string" && /^[\w-]{1,40}$/.test(input.cid) ? input.cid : null;
   const asked = cid ? cleanBusiness(input.asked) : null;
   const near = searchFrom(input.timeZone);
+  const suburb = cleanSuburb(input.suburb);
 
   const since = new Date(now.getTime() - DAY);
   const ipHash = hashIp(input.ip);
@@ -214,6 +223,17 @@ export async function startCheck(input: StartInput, now = new Date()): Promise<O
     keyword,
     status: "finding",
     candidates: Prisma.DbNull,
+    // A row they come back to never had a map: what they chose last time is chosen again below.
+    cid: null,
+    placeId: null,
+    business: null,
+    address: null,
+    category: null,
+    rating: null,
+    reviews: null,
+    lat: null,
+    lng: null,
+    suburb: null,
     error: null,
     emailedAt: null,
     consentText: HEATMAP_CONSENT,
@@ -250,7 +270,7 @@ export async function startCheck(input: StartInput, now = new Date()): Promise<O
     return bad(HEATMAP_ERRORS.notFound, 422, "business");
   }
   const sure = chosen ?? sureMatch(query, list);
-  if (sure) return launch(row.id, sure, phone, now);
+  if (sure) return launch(row.id, sure, phone, now, { suburb, near, list });
   await db.heatmapCheck.update({ where: { id: row.id }, data: { status: "pick", candidates: list as unknown as Prisma.InputJsonValue } });
   return {
     status: 200,
@@ -267,8 +287,38 @@ export async function pickBusiness(id: unknown, cid: unknown, now = new Date()):
   return launch(row.id, chosen, row.phone, now);
 }
 
-/** Queue the 49 searches for a business, unless a limit says no. */
-async function launch(id: string, c: Candidate, phone: string, now: Date): Promise<Out> {
+/**
+ * The middle of the suburb they typed, from Google Maps (US$0.00015 a search): searched in their own state first, then
+ * Australia-wide. Null when Google doesn't know the place. Throws when Google didn't answer at all.
+ */
+async function findSuburb(suburb: string, near: string | null): Promise<{ lat: number; lng: number } | null> {
+  let answered = false;
+  let failure: unknown = null;
+  for (const q of suburbSearches(suburb, near)) {
+    try {
+      const raw = await tregCall(SUBURB_ENDPOINT, { method: "GET", query: { q, type: "search", gl: "au", hl: "en" }, timeoutMs: 15_000, shopId: null });
+      answered = true;
+      const spot = parseSuburb(raw);
+      if (spot) return spot;
+    } catch (err) {
+      failure = err;
+    }
+  }
+  if (!answered) throw failure;
+  return null;
+}
+
+interface LaunchOptions {
+  /** The suburb they typed, for a business that hides its address. */
+  suburb?: string | null;
+  /** The city of their browser's time zone (`searchFrom`). */
+  near?: string | null;
+  /** The businesses Google found for what they typed, kept while we ask for their suburb. */
+  list?: Candidate[];
+}
+
+/** Queue the 49 searches for a business, unless a limit says no (or we still need their suburb). */
+async function launch(id: string, c: Candidate, phone: string, now: Date, opts: LaunchOptions = {}): Promise<Out> {
   const since = new Date(now.getTime() - DAY);
   const [mine, runs, spend] = await Promise.all([
     db.heatmapCheck.count({ where: { phone, startedAt: { gte: since } } }),
@@ -286,16 +336,41 @@ async function launch(id: string, c: Candidate, phone: string, now: Date): Promi
     reviews: c.reviews === null ? null : Math.round(c.reviews),
     lat: c.lat,
     lng: c.lng,
-    candidates: Prisma.DbNull,
+    suburb: null as string | null,
     error: null,
   };
+  // A business that hides its address (Ross, 6 Dec 2026, "Ask their suburb when needed"): Google only knows roughly
+  // where it is, often the middle of the whole area it serves (many Sydney plumbers share one point near Greystanes),
+  // so the map starts from the suburb they're based in. Until we have a suburb Google knows, they're asked for one.
+  if (!c.address) {
+    business.suburb = opts.suburb ?? null;
+    // undefined: no suburb yet, or Google didn't answer. null: Google doesn't know that suburb.
+    let spot: { lat: number; lng: number } | null | undefined;
+    if (opts.suburb) {
+      spot = await findSuburb(opts.suburb, opts.near ?? null).catch((err) => {
+        console.warn("[heatmap] could not look up a suburb:", (err as Error).message);
+        return undefined;
+      });
+    }
+    if (spot) ({ lat: business.lat, lng: business.lng } = roundCentre(spot.lat, spot.lng));
+    else if (!opts.suburb || spot === null) {
+      // Saved as chosen, so Ross's email names the business if they never give a suburb.
+      await db.heatmapCheck.update({
+        where: { id },
+        data: { ...business, status: "pick", ...(opts.list ? { candidates: opts.list as unknown as Prisma.InputJsonValue } : {}) },
+      });
+      if (opts.suburb) return bad(HEATMAP_ERRORS.noSuburb, 422, "suburb");
+      return { status: 200, result: { ok: true, state: "suburb", id, business: toPublic(c) } };
+    }
+    // Google didn't answer the suburb search: the map starts where Google puts the business, as it did before.
+  }
   if (runs >= envNumber("GEO_HEATMAPS_PER_DAY", 200) || (spend._sum.usd ?? 0) >= envNumber("GEO_HEATMAP_USD_PER_DAY", 20)) {
     console.warn(`[heatmap] today's limit is reached (${runs} maps, US$${(spend._sum.usd ?? 0).toFixed(2)}): ${id} waits for Ross`);
-    await db.heatmapCheck.update({ where: { id }, data: { ...business, status: "capped", error: "Today's limit for free map checks was reached." } });
+    await db.heatmapCheck.update({ where: { id }, data: { ...business, candidates: Prisma.DbNull, status: "capped", error: "Today's limit for free map checks was reached." } });
     void sendNotice(id).catch((err) => console.error("[heatmap] could not email Ross:", (err as Error).message));
     return { status: 200, result: { ok: true, state: "capped", id } };
   }
-  await queueRun(id, business, now);
+  await queueRun(id, { ...business, candidates: Prisma.DbNull }, now);
   return { status: 200, result: { ok: true, state: "running", id } };
 }
 
@@ -501,17 +576,22 @@ export function heatmapNoticeEmail(row: HeatmapCheck): { subject: string; html: 
             ? "Google Maps found no business for what they typed. They may not have a Google profile yet."
             : row.status === "queued" || row.status === "running"
               ? "Their map is still being made. Look in Admin, Map checks."
-              : "They typed their details but did not pick their business from the list.";
+              : row.business && !row.address
+                ? row.suburb
+                  ? `They picked their business, which hides its address on Google, but Google Maps didn't know the suburb they typed, so their map wasn't made.`
+                  : "They picked their business, which hides its address on Google, but did not type the suburb they're based in, so their map wasn't made."
+                : "They typed their details but did not pick their business from the list.";
   const rivals = Array.isArray(row.rivals) ? (row.rivals as unknown as Rival[]) : [];
   const stars = row.rating !== null ? `, ${row.rating} stars from ${row.reviews ?? 0} reviews` : "";
   const lines = [
     `<p><b>Call:</b> ${esc(row.firstName)}, <a href="tel:${esc(row.phone.replace(/[^\d+]/g, ""))}">${esc(row.phone)}</a></p>`,
     row.business ? `<p><b>Business:</b> ${esc(row.business)}${row.address ? `, ${esc(row.address)}` : " (no street address on Google)"}${esc(stars)}${row.category ? `, ${esc(row.category)}` : ""}</p>` : "",
     `<p><b>They typed:</b> ${esc(row.query)}</p>`,
+    row.suburb ? `<p><b>Suburb they gave:</b> ${esc(row.suburb)}</p>` : "",
     row.keyword ? `<p><b>Search word:</b> ${esc(row.keyword)}</p>` : "",
     `<p><b>Result:</b> ${esc(note)}</p>`,
     rivals.length ? `<p><b>In the top 3 most:</b> ${rivals.map((r) => `${esc(r.name)} (${r.spots} ${r.spots === 1 ? "spot" : "spots"})`).join(", ")}</p>` : "",
-    row.business && row.status !== "capped" ? `<p><a href="${SITE}/visibility?r=${row.id}">Open their map</a></p>` : "",
+    row.business && ["queued", "running", "done", "failed"].includes(row.status) ? `<p><a href="${SITE}/visibility?r=${row.id}">Open their map</a></p>` : "",
     `<p><b>Came from:</b> ${esc(adName(row))}</p>`,
     // Their map has a "Book a call" button, and this email goes before they can press it (Ross, 6 Dec 2026).
     row.status === "done" ? `<p>If they book a call, a second email gives you the day and time.</p>` : "",
