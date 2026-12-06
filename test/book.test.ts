@@ -18,7 +18,9 @@ const h = vi.hoisted(() => {
     link: null as null | { id: string; email: string; refreshToken: string; updatedAt: Date },
     busy: [] as { start: string; end: string }[],
     events: [] as { url: string; body: Record<string, unknown> }[],
-    emails: [] as unknown[][],
+    emails: [] as unknown[][], // emails to Ross
+    leads: [] as { to: string[]; subject: string; html: string; text?: string; from?: string; attachments?: { filename: string; content: Buffer }[] }[], // emails to the person who booked
+    emailFails: false,
     counted: [] as Record<string, unknown>[],
     calls: [] as Record<string, unknown>[],
     maps: {} as Record<string, Record<string, unknown>>,
@@ -44,18 +46,24 @@ vi.mock("../app/db.server", () => ({
 }));
 vi.mock("../app/lib/email.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../app/lib/email.server")>()),
-  emailConfigured: () => true,
+  emailConfigured: vi.fn(() => true),
   sendEmail: vi.fn(async (...args: unknown[]) => {
     h.emails.push(args);
   }),
-  sendEmailMessage: vi.fn(async (m: { to: string[]; subject: string; html: string; from?: string }) => {
+  sendEmailMessage: vi.fn(async (m: { to: string[]; subject: string; html: string; text?: string; from?: string; attachments?: { filename: string; content: Buffer }[] }) => {
+    if (!m.to.includes("ross@geo.test")) {
+      if (h.emailFails) throw new Error("Resend: 500");
+      h.leads.push(m);
+      return { duplicate: false };
+    }
     h.emails.push([m.to, m.subject, m.html, m.from]);
     return { duplicate: false };
   }),
 }));
 
-import { CALL, SALES, fitSales, openSlots, rossTime, rossTimeShort, theirTime } from "../app/lib/booking";
-import { bookCall, connectCalendar, consentUrl, freeSlots } from "../app/lib/booking.server";
+import { CALL, SALES, fitSales, leadTime, leadZone, openSlots, rossTime, rossTimeShort, theirTime } from "../app/lib/booking";
+import { bookCall, callEmail, callIcs, connectCalendar, consentUrl, freeSlots } from "../app/lib/booking.server";
+import * as email from "../app/lib/email.server";
 import { env } from "../app/lib/env.server";
 import { action, loader } from "../app/routes/book";
 
@@ -88,6 +96,8 @@ beforeEach(() => {
   h.busy = [];
   h.events = [];
   h.emails = [];
+  h.leads = [];
+  h.emailFails = false;
   h.counted = [];
   h.calls = [];
   h.maps = {};
@@ -278,7 +288,8 @@ describe("booking a call", () => {
     expect(out).toEqual({ status: 200, result: { ok: true, start: good.start, email: "jane@shopjane.com.au" } });
     expect(h.events).toHaveLength(1);
     const { url, body } = h.events[0];
-    expect(url).toBe("https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all");
+    // Google sends no invite (its invite gives Ross's Perth time): we email the person their own time (7 Dec 2026)
+    expect(url).toBe("https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=none");
     expect(body).toMatchObject({
       summary: "Rank with Ross call: Ross and Jane Smith",
       start: { dateTime: "2026-11-04T01:00:00.000Z" },
@@ -297,6 +308,7 @@ describe("booking a call", () => {
     expect(subject).toBe("Wed 4 Nov, 9:00 am: call booked with Jane Smith");
     expect(html.startsWith('<p style="margin:0;font-size:24px;font-weight:700">Wednesday 4 November, 9:00 am</p>')).toBe(true);
     expect(html).toContain("Your time (Perth). It's in your Google Calendar with a Meet link.");
+    expect(html).toContain("We emailed them the time as Wednesday 4 November, 9:00 am Perth time, with the Meet link.");
     expect(html).toContain("utm_source=facebook, utm_campaign=waitlist");
     expect(html).toContain("<b>Shopify brand:</b> Yes<br><b>Sells a month:</b> A$20,000 to A$50,000");
   });
@@ -544,5 +556,109 @@ describe("booking from a niche page", () => {
     const vis = readFileSync(join(ROOT, "app/home/visibility.html"), "utf8");
     expect(vis).toContain("if (mapId) to.set('map', mapId);");
     expect(vis).toContain("bookLink(c.id);");
+  });
+});
+
+// A Sydney lead got Google's invite, which gives the time in Ross's Perth time (10 am, "GMT+8"), while Outlook showed
+// the same invite at 1 pm Sydney time, and joined 3 hours early (Ross, 7 Dec 2026). Now the person gets one time from
+// us, in their own time zone, and Google sends nothing.
+describe("the time the person who booked is told", () => {
+  const MON = "2026-12-07T02:00:00.000Z"; // Monday 7 December, 10:00 am in Perth
+  const lead = { start: MON, name: "Ben Harb", email: "ben@dialupplumbing.com.au", store: "dialupplumbing.com.au", niche: "business" };
+  const FRI = new Date("2026-12-04T00:00:00Z"); // Friday 4 December, 8:00 am in Perth
+
+  it("is one time, in their own time zone, named like the booking page names it", () => {
+    // summer: Sydney, Melbourne and Hobart are on daylight saving, Brisbane isn't, Adelaide is half an hour behind Sydney
+    expect(leadTime(MON, "Australia/Sydney")).toBe("Monday 7 December, 1:00 pm Sydney time");
+    expect(leadTime(MON, "Australia/Melbourne")).toBe("Monday 7 December, 1:00 pm Melbourne time");
+    expect(leadTime(MON, "Australia/Hobart")).toBe("Monday 7 December, 1:00 pm Hobart time");
+    expect(leadTime(MON, "Australia/Brisbane")).toBe("Monday 7 December, 12:00 pm Brisbane time");
+    expect(leadTime(MON, "Australia/Adelaide")).toBe("Monday 7 December, 12:30 pm Adelaide time");
+    expect(leadTime(MON, "Australia/Darwin")).toBe("Monday 7 December, 11:30 am Darwin time");
+    expect(leadTime(MON, "Australia/Perth")).toBe("Monday 7 December, 10:00 am Perth time");
+    expect(leadTime(MON, "Pacific/Auckland")).toBe("Monday 7 December, 3:00 pm Auckland time");
+    expect(leadTime(MON, "America/Los_Angeles")).toBe("Sunday 6 December, 6:00 pm Los Angeles time");
+    expect(leadTime(MON, "Australia/Sydney", true)).toBe("Mon 7 Dec, 1:00 pm Sydney time");
+    // winter (no daylight saving): 10:00 am in Perth on Monday 7 June 2027
+    const JUNE = "2027-06-07T02:00:00.000Z";
+    expect(leadTime(JUNE, "Australia/Sydney")).toBe("Monday 7 June, 12:00 pm Sydney time");
+    expect(leadTime(JUNE, "Australia/Melbourne")).toBe("Monday 7 June, 12:00 pm Melbourne time");
+    expect(leadTime(JUNE, "Australia/Brisbane")).toBe("Monday 7 June, 12:00 pm Brisbane time");
+    expect(leadTime(JUNE, "Australia/Adelaide")).toBe("Monday 7 June, 11:30 am Adelaide time");
+    expect(leadTime(JUNE, "Australia/Perth")).toBe("Monday 7 June, 10:00 am Perth time");
+    // the week the clocks go back (Sunday 4 April 2027): 10:00 am Perth is 1 pm in Sydney on Friday, 12 pm on Monday
+    expect(leadTime("2027-04-02T02:00:00.000Z", "Australia/Sydney")).toBe("Friday 2 April, 1:00 pm Sydney time");
+    expect(leadTime("2027-04-05T02:00:00.000Z", "Australia/Sydney")).toBe("Monday 5 April, 12:00 pm Sydney time");
+    // no time zone, or not a real one: Ross's Perth time, still named
+    for (const bad of ["", null, undefined, "Not/AZone", "<script>", "UTC"]) {
+      expect(leadZone(bad)).toBe("Australia/Perth");
+      expect(leadTime(MON, bad)).toBe("Monday 7 December, 10:00 am Perth time");
+    }
+  });
+
+  it("is emailed to them from Ross, with the Meet link and a calendar file, and Google sends no invite", async () => {
+    const out = await bookCall({ ...lead, tz: "Australia/Sydney", ip: "203.0.113.120" }, FRI);
+    expect(out.status).toBe(200);
+    expect(h.events[0].url).toContain("sendUpdates=none");
+    expect(h.leads).toHaveLength(1);
+    const m = h.leads[0];
+    expect(m.to).toEqual(["ben@dialupplumbing.com.au"]);
+    expect(m.from).toBe("Rank with Ross <ross@rankwithross.com.au>"); // a reply reaches Ross
+    expect(m.subject).toBe("Your call with Ross: Mon 7 Dec, 1:00 pm Sydney time");
+    expect(m.html).toContain("You’re booked, Ben!");
+    expect(m.html).toContain(">Monday 7 December</p>");
+    expect(m.html).toContain(">1:00 pm Sydney time</p>");
+    expect(m.html).toContain('href="https://meet.google.com/abc-defg-hij"');
+    expect(m.text).toContain("Your free 15 minute call with Ross is on Monday 7 December, 1:00 pm Sydney time.");
+    // only ever their own time: never Ross's Perth time, and no other clock
+    for (const body of [m.subject, m.html, m.text!]) {
+      expect(body).not.toMatch(/Perth|GMT|AWST|10:00|10 am/);
+      expect(body.match(/\d{1,2}:\d{2} [ap]m/g)?.every((t) => t === "1:00 pm")).toBe(true);
+    }
+    expect(m.html).not.toContain("—");
+    // the calendar file is in UTC, so their calendar app shows it in their own time (1 pm in Sydney)
+    expect(m.attachments?.map((a) => a.filename)).toEqual(["call-with-ross.ics"]);
+    const ics = m.attachments![0].content.toString();
+    expect(ics).toContain("DTSTART:20261207T020000Z\r\nDTEND:20261207T021500Z\r\n");
+    expect(ics).toContain("LOCATION:https://meet.google.com/abc-defg-hij");
+    // Ross's own email keeps his Perth time first, with theirs, and says what they were sent
+    const [, subject, html] = h.emails[0] as [string[], string, string];
+    expect(subject).toBe("Mon 7 Dec, 10:00 am: call booked with Ben Harb");
+    expect(html).toContain("Your time (Perth). For them it's 1:00 pm in Sydney.");
+    expect(html).toContain("We emailed them the time as Monday 7 December, 1:00 pm Sydney time, with the Meet link.");
+  });
+
+  it("gives Melbourne, Brisbane, Adelaide and Perth leads their own time too", async () => {
+    // the same call, 10:00 am Perth on Monday 7 December, booked from four places
+    const want: [string, string][] = [
+      ["Australia/Melbourne", "1:00 pm Melbourne time"],
+      ["Australia/Brisbane", "12:00 pm Brisbane time"],
+      ["Australia/Adelaide", "12:30 pm Adelaide time"],
+      ["Australia/Perth", "10:00 am Perth time"],
+    ];
+    for (const [i, [tz]] of want.entries()) expect((await bookCall({ ...lead, tz, ip: `203.0.113.${130 + i}` }, FRI)).status).toBe(200);
+    expect(h.leads.map((m) => m.subject)).toEqual(want.map(([, time]) => `Your call with Ross: Mon 7 Dec, ${time}`));
+    for (const [i, [, time]] of want.entries()) expect(h.leads[i].html).toContain(`>${time}</p>`);
+  });
+
+  it("tells Ross when the email to them failed, and falls back to Google's invite when email isn't set up", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    h.emailFails = true;
+    expect((await bookCall({ ...lead, tz: "Australia/Sydney", ip: "203.0.113.140" }, FRI)).status).toBe(200); // still booked
+    expect(String(h.emails[0][2])).toContain("Our email to them failed. Please send them the time (Monday 7 December, 1:00 pm Sydney time) and the Meet link.");
+    h.events = [];
+    h.emails = [];
+    vi.mocked(email.emailConfigured).mockReturnValueOnce(false);
+    expect((await bookCall({ ...lead, start: "2026-12-08T02:00:00.000Z", tz: "Australia/Sydney", ip: "203.0.113.141" }, FRI)).status).toBe(200);
+    expect(h.events[0].url).toContain("sendUpdates=all");
+  });
+
+  it("keeps their name safe in the email and works without a Meet link", () => {
+    const m = callEmail({ name: "<b>Ben</b> Harb", start: MON, end: "2026-12-07T02:15:00.000Z", tz: "Australia/Sydney", meet: null, now: FRI });
+    expect(m.html).toContain("You’re booked, &lt;b&gt;Ben&lt;/b&gt;!");
+    expect(m.html).toContain("Ross will email you the Google Meet link before the call.");
+    const ics = callIcs({ start: MON, end: "2026-12-07T02:15:00.000Z", meet: null, uid: "bad uid\r\nX:1", now: FRI });
+    expect(ics).toMatch(/UID:[0-9a-f-]{36}@rankwithross\.com\.au\r\n/);
+    expect(ics).not.toContain("LOCATION");
   });
 });

@@ -180,8 +180,9 @@ function PrivacyText() {
       <p>
         Before you pick a time, we ask two questions: do you have a Shopify brand, and how much does your store sell
         each month. If you book a call with Ross on our website, we add it to Ross&apos;s Google Calendar with your name,
-        your email address, your store&apos;s website and your answers. Google then emails you the invite with a Google
-        Meet link. We also email Ross the same details, and keep them with the ad&apos;s tracking tags (like
+        your email address, your store&apos;s website and your answers. We then email you the day and time, with a Google
+        Meet link and a calendar file. To give you the time in your own time zone, the page reads your time zone from your
+        browser (like Australia/Sydney). We also email Ross the same details, and keep them with the ad&apos;s tracking tags (like
         utm_campaign) if you came from an ad. To stop abuse, we keep a scrambled (hashed) copy of your IP address for a
         day.
       </p>
