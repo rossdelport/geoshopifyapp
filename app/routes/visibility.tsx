@@ -19,9 +19,10 @@ import raw from "../home/visibility.html?raw";
 // GET ?poll=<id>: that check as JSON, asked every second or two while the 49 searches run.
 // POST `intent=find` with `q` and `tz` (the browser's time zone, so Google is also searched from their city): the Google
 // profiles that match what they have typed in the business box so far ({ ok, list }), shown under the box to tap. POST: urlencoded `first`, `phone`, `business`, `cid` and `asked` (the
-// profile they tapped and the words that brought it up), `tz`, `keyword` (only when they chose their own search word),
-// `website` (honeypot) and the ad's tags; JSON reply StartResult ("running", "pick" with the businesses to choose
-// from, "capped", or an error). POST `intent=pick` with `id` and `cid`: the business they tapped on "Which one is
+// profile they tapped and the words that brought it up), `tz`, `suburb` (only for a business that hides its address
+// on Google: the map starts from there), `keyword` (only when they chose their own search word), `website` (honeypot)
+// and the ad's tags; JSON reply StartResult ("running", "pick" with the businesses to choose from, "suburb" when the
+// business they chose hides its address and we need their suburb, "capped", or an error). POST `intent=pick` with `id` and `cid`: the business they tapped on "Which one is
 // yours?". All the work is in app/lib/heatmap.server.ts.
 
 const page = raw
@@ -65,6 +66,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             cid: form.get("cid"),
             asked: form.get("asked"),
             timeZone: form.get("tz"),
+            suburb: form.get("suburb"),
             honeypot: form.get("website"),
             ad: readAdTags(form),
             ip: clientIp(request),

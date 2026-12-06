@@ -14,12 +14,14 @@ const perth = (iso: string) =>
   new Date(iso).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Perth" });
 
 /** What happened, in a few words. */
-function resultOf(r: { status: string; top3: number | null; found: number | null; error: string | null }): string {
+function resultOf(r: { status: string; top3: number | null; found: number | null; error: string | null; business: string | null; suburb: string | null }): string {
   if (r.status === "done") return `Top 3 in ${r.top3 ?? 0} of ${SPOTS} spots. In the top 20 in ${r.found ?? 0}.`;
   if (r.status === "failed") return r.error ?? "The map failed.";
   if (r.status === "capped") return "Waiting for you: the day's limit was reached.";
   if (r.status === "nomatch") return "Not found on Google Maps.";
   if (r.status === "queued" || r.status === "running") return "Running now.";
+  // A business that hides its address: chosen, but no suburb Google knows yet, so no map.
+  if (r.business) return r.suburb ? `Google Maps didn't know the suburb they typed (${r.suburb}). No map.` : "Did not type their suburb. No map.";
   return "Did not pick their business.";
 }
 
@@ -33,7 +35,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       name: r.firstName,
       phone: r.phone,
       business: r.business ?? r.query,
-      address: r.business ? (r.address ?? "No street address on Google") : "What they typed",
+      address: r.business ? (r.address ?? `No street address on Google${r.suburb ? `. Based in ${r.suburb}` : ""}`) : "What they typed",
       keyword: r.keyword,
       status: r.status,
       result: resultOf(r),

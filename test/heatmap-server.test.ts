@@ -19,6 +19,8 @@ const h = vi.hoisted(() => {
     emailFails: false,
     places: null as unknown,
     info: null as unknown,
+    // Google Maps' answer for a suburb search ("Earlwood, New South Wales, Australia"): an Error means no answer
+    suburb: (_q: string): unknown => null,
     spot: (_keyword: string, _where: string): unknown => null,
     calls: [] as { endpoint: string; body: unknown }[],
     // Claude's pick of the search word: null means no AI is set up, an Error means it failed
@@ -88,8 +90,13 @@ vi.mock("../app/lib/email.server", () => ({
   }),
 }));
 vi.mock("../app/lib/treg.server", () => ({
-  tregCall: vi.fn(async (endpoint: string, opts: { body: unknown }) => {
-    h.calls.push({ endpoint, body: opts.body });
+  tregCall: vi.fn(async (endpoint: string, opts: { body?: unknown; query?: Record<string, unknown> }) => {
+    h.calls.push({ endpoint, body: opts.body ?? opts.query });
+    if (endpoint === "litescrape.google.serp.maps") {
+      const out = h.suburb(String(opts.query?.q));
+      if (out instanceof Error) throw out;
+      return out;
+    }
     if (endpoint === "serper.google.serp.places") {
       const out = typeof h.places === "function" ? (h.places as (body: unknown) => unknown)(opts.body) : h.places;
       if (out instanceof Error) throw out;
@@ -153,6 +160,9 @@ function answer(rank: number, cid = "111") {
 
 const row = (id: string) => h.rows.find((r) => r.id === id) as Row;
 
+/** Google Maps' answer when a search finds one place, like a suburb. */
+const place = (latitude: number, longitude: number) => ({ place_results: { title: "Suburb", gps_coordinates: { latitude, longitude } } });
+
 beforeEach(() => {
   h.rows.length = 0;
   h.queued.length = 0;
@@ -163,6 +173,7 @@ beforeEach(() => {
   h.emailFails = false;
   h.places = { places: [PSPC, OTHER, HIDDEN] };
   h.info = null;
+  h.suburb = (q) => (/^(scarborough|earlwood)\b/i.test(q) ? place(-31.8943696, 115.7576807) : { local_results: [{ title: "Some business" }] });
   h.ai = null;
   h.spot = () => answer(1);
   delete process.env.GEO_HEATMAPS_PER_DAY;
@@ -197,10 +208,10 @@ describe("the business box, while they type", () => {
       { endpoint: "serper.google.serp.places", body: { q: "Coochie HydroGreen Scarborough", gl: "au", hl: "en" } },
     ]);
     // they tap it and press the button: the same look-up, from memory, starts their map
-    const out = await startCheck(input({ business: "Coochie HydroGreen Scarborough", cid: "3162", asked: "Coochie HydroGreen Scarborough", keyword: "", timeZone: "Australia/Perth" }));
+    const out = await startCheck(input({ business: "Coochie HydroGreen Scarborough", cid: "3162", asked: "Coochie HydroGreen Scarborough", keyword: "", timeZone: "Australia/Perth", suburb: "Scarborough" }));
     expect(out.result).toMatchObject({ ok: true, state: "running" });
-    expect(row((out.result as { id: string }).id)).toMatchObject({ cid: "3162", business: "Coochie HydroGreen Scarborough", address: null, lat: null });
-    expect(h.calls).toHaveLength(2);
+    expect(row((out.result as { id: string }).id)).toMatchObject({ cid: "3162", business: "Coochie HydroGreen Scarborough", address: null, suburb: "Scarborough", lat: -31.89, lng: 115.76 });
+    expect(h.calls.filter((c) => c.endpoint === "serper.google.serp.places")).toHaveLength(2);
     // one of the two searches failing still shows the other's businesses
     forgetLookups();
     h.places = (body: { location?: string }) => (body.location ? new Error("timeout") : { places: [GOLD_COAST] });
@@ -501,8 +512,10 @@ describe("the 49 searches", () => {
   });
 
   it("centres a business that hides its address on a spot rounded to about 1 km", async () => {
-    const id = await start({ business: "A1 Solar Cleaning Perth" });
-    expect(row(id)).toMatchObject({ cid: "333", address: null, lat: null, lng: null });
+    // the suburb they typed can't be looked up just now: the map starts where Google puts the business, as before
+    h.suburb = () => new Error("timeout");
+    const id = await start({ business: "A1 Solar Cleaning Perth", suburb: "Joondalup" });
+    expect(row(id)).toMatchObject({ status: "queued", cid: "333", address: null, suburb: "Joondalup", lat: null, lng: null });
     expect((await getPublicCheck(id))?.map).toBeNull();
     h.info = { tasks: [{ status_code: 20000, result: [{ items: [{ latitude: -31.7702884, longitude: 115.9879268, place_id: "own" }] }] }] };
     h.spot = () => answer(2, "333");
@@ -513,8 +526,67 @@ describe("the 49 searches", () => {
     expect(h.emails[0].html).toContain("(no street address on Google)");
   });
 
+  it("asks a business that hides its address which suburb it's based in, and starts the map there", async () => {
+    // Ross, 6 Dec 2026, "Ask their suburb when needed": Google's own point for these is often the middle of the whole
+    // area they serve, and the map from there was wrong
+    const asked = await startCheck(input({ business: "A1 Solar Cleaning Perth", timeZone: "Australia/Perth" }));
+    expect(asked.result).toEqual({
+      ok: true,
+      state: "suburb",
+      id: expect.any(String),
+      business: { cid: "333", name: "A1 Solar Cleaning", address: null, rating: 5, reviews: 143, category: "Window cleaning service" },
+    });
+    const id = (asked.result as { id: string }).id;
+    expect(row(id)).toMatchObject({ status: "pick", cid: "333", business: "A1 Solar Cleaning", suburb: null, lat: null, startedAt: null });
+    expect(h.queued.map((q) => q.type)).toEqual(["heatmap.notice"]);
+
+    // a suburb Google doesn't know: asked again, nothing paid for the map
+    const typo = await startCheck(input({ business: "A1 Solar Cleaning", cid: "333", asked: "A1 Solar Cleaning Perth", suburb: "Scarbrough", timeZone: "Australia/Perth" }));
+    expect(typo.result).toEqual({ ok: false, error: HEATMAP_ERRORS.noSuburb, field: "suburb" });
+    expect(row(id)).toMatchObject({ status: "pick", suburb: "Scarbrough" });
+    const searched = h.calls.filter((c) => c.endpoint === "litescrape.google.serp.maps").map((c) => (c.body as { q: string }).q);
+    expect(searched).toEqual(["Scarbrough, Western Australia, Australia", "Scarbrough, Australia"]);
+
+    // their suburb: searched in their own state, the map starts from its middle, rounded to about 1 km, the same row
+    h.calls.length = 0;
+    const out = await startCheck(input({ business: "A1 Solar Cleaning", cid: "333", asked: "A1 Solar Cleaning Perth", suburb: " Scarborough ", timeZone: "Australia/Perth" }));
+    expect(out.result).toEqual({ ok: true, state: "running", id });
+    expect(h.calls.map((c) => c.endpoint)).toEqual(["litescrape.google.serp.maps"]);
+    expect(h.calls[0].body).toEqual({ q: "Scarborough, Western Australia, Australia", type: "search", gl: "au", hl: "en" });
+    expect(row(id)).toMatchObject({ status: "queued", suburb: "Scarborough", lat: -31.89, lng: 115.76, candidates: null });
+    expect(h.rows).toHaveLength(1);
+
+    // no profile look-up needed: the 49 searches go round their suburb and still find them by Google's id
+    h.calls.length = 0;
+    h.spot = () => answer(2, "333");
+    await runCheck(id);
+    expect(h.calls.some((c) => c.endpoint === "dataforseo.x.business-data-google-my-business-info-live")).toBe(false);
+    expect(row(id)).toMatchObject({ status: "done", lat: -31.89, lng: 115.76, top3: 49 });
+    expect(h.emails[0].html).toContain("<p><b>Suburb they gave:</b> Scarborough</p>");
+  });
+
+  it("asks for the suburb after a tap on \"Which one is yours?\" too, and tells Ross if they never give one", async () => {
+    const out = await startCheck(input({ business: "solar panel cleaning perth" }));
+    const id = (out.result as { id: string }).id;
+    const picked = await pickBusiness(id, "333");
+    expect(picked.result).toMatchObject({ ok: true, state: "suburb", id, business: { cid: "333", address: null } });
+    // the list is kept, so they can still pick another one
+    expect(row(id)).toMatchObject({ status: "pick", cid: "333" });
+    expect((row(id).candidates as unknown[]).length).toBe(3);
+    // the suburb is the only thing Google needs: a business with an address never sends one
+    const other = await startCheck(input({ phone: "0400 111 222", cid: "111", asked: "solar panel cleaning perth", suburb: "Earlwood" }));
+    expect(row((other.result as { id: string }).id)).toMatchObject({ status: "queued", suburb: null, lat: -31.958584 });
+
+    await h.handlers.get("heatmap.notice")!({ payload: { id }, attempts: 1 });
+    expect(h.emails[0].subject).toBe("Map check not finished: Sam, “solar panel cleaning perth”");
+    expect(h.emails[0].html).toContain("hides its address on Google, but did not type the suburb they&#39;re based in");
+    expect(h.emails[0].html).toContain("A1 Solar Cleaning");
+    expect(h.emails[0].html).not.toContain("Open their map"); // there is no map yet
+  });
+
   it("fails kindly when Google can't place a hidden business, or doesn't answer in too many spots", async () => {
-    const hidden = await start({ business: "A1 Solar Cleaning Perth" });
+    h.suburb = () => new Error("timeout");
+    const hidden = await start({ business: "A1 Solar Cleaning Perth", suburb: "Joondalup" });
     await runCheck(hidden);
     expect(row(hidden)).toMatchObject({ status: "failed" });
     expect(h.emails[0].subject).toBe("Map check failed: Sam, A1 Solar Cleaning");

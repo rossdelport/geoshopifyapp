@@ -253,6 +253,8 @@ ul,ol{padding:0;list-style:none}
             <p class="chosen" data-chosen hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></p>
             <span class="sr" role="status" data-biz-status></span>
           </div>
+          <!-- Only for a business that hides its address on Google: its map starts from the suburb they're based in. -->
+          <label class="f" data-suburb-field hidden><span class="f-l">Which suburb are you based in?</span><input class="f-i" name="suburb" autocomplete="address-level2" autocapitalize="words" maxlength="60" placeholder="Your suburb"><span class="f-h">Your Google profile hides your address, so your map starts from your suburb.</span></label>
           <input type="hidden" name="cid"><input type="hidden" name="asked">
           <!-- We pick the search word for them. This box only shows after "Try another search word". -->
           <label class="f" data-kw-field hidden><span class="f-l">Search word</span><input class="f-i" name="keyword" autocomplete="off" autocapitalize="none" maxlength="60" placeholder="emergency plumber"><span class="f-h">The job customers search for. Leave the suburb out.</span></label>
@@ -459,6 +461,7 @@ ul,ol{padding:0;list-style:none}
   // ---------- The business box: Google profiles show under it as they type ----------
 
   var biz = form.elements.business, cidEl = form.elements.cid, askedEl = form.elements.asked;
+  var subField = $('[data-suburb-field]'), subEl = form.elements.suburb;
   var listEl = $('#biz-list'), spinEl = $('[data-biz-spin]'), hintEl = $('[data-biz-hint]'), chosenEl = $('[data-chosen]'), statusEl = $('[data-biz-status]');
   var seq = 0, typing = null, found = [], foundFor = '', active = -1;
 
@@ -519,14 +522,23 @@ ul,ol{padding:0;list-style:none}
     chosenEl.hidden = false;
     hintEl.hidden = true;
     biz.removeAttribute('aria-invalid');
-    statusEl.textContent = c.name + ' picked.';
+    statusEl.textContent = c.name + (c.address ? ' picked.' : ' picked. Which suburb are you based in?');
     closeList();
+    needSuburb(!c.address);
+    if (!c.address) subEl.focus();
   }
   function unchoose() {
     cidEl.value = '';
     askedEl.value = '';
     chosenEl.hidden = true;
     hintEl.hidden = false;
+    needSuburb(false);
+  }
+  // A business that hides its address on Google (Ross, 6 Dec 2026): one more box, the suburb they're based in, where
+  // their map starts. Everyone else never sees it.
+  function needSuburb(on) {
+    subField.hidden = !on;
+    subEl.removeAttribute('aria-invalid');
   }
   biz.addEventListener('input', function () {
     unchoose();
@@ -566,13 +578,14 @@ ul,ol{padding:0;list-style:none}
   function answer(out) {
     if (!out || !out.ok) {
       Array.prototype.forEach.call(form.querySelectorAll('.f-i'), function (i) { i.removeAttribute('aria-invalid'); });
-      var names = { name: 'first', phone: 'phone', business: 'business' };
+      var names = { name: 'first', phone: 'phone', business: 'business', suburb: 'suburb' };
       showForm();
       if (out && out.field && form.elements[names[out.field]]) { form.elements[names[out.field]].setAttribute('aria-invalid', 'true'); form.elements[names[out.field]].focus(); }
       showErr((out && out.error) || GENERIC);
       return;
     }
     if (out.state === 'pick') return showPick(out);
+    if (out.state === 'suburb') return askSuburb(out.business, sentCid === out.business.cid ? sentAsked : sentQuery);
     id = out.id;
     fresh = true;
     var u = new URL(location.href);
@@ -591,10 +604,18 @@ ul,ol{padding:0;list-style:none}
     // visit, whatever the server says next (not found, limit reached), so the ads learn from everyone who asked.
     lead();
     showErr('');
+    if (!subField.hidden && !subEl.value.trim()) {
+      subEl.setAttribute('aria-invalid', 'true');
+      subEl.focus();
+      showErr('Your Google profile hides your address. Please type the suburb you’re based in.');
+      return;
+    }
     setBusy(true);
     var body = withAd({});
     ['first', 'phone', 'business', 'cid', 'asked', 'keyword', 'website'].forEach(function (k) { body.set(k, form.elements[k].value); });
+    body.set('suburb', subField.hidden ? '' : subEl.value);
     body.set('tz', TZ);
+    sentQuery = biz.value.trim(); sentCid = cidEl.value; sentAsked = askedEl.value;
     closeList();
     post(body).then(answer).catch(function () { showErr(GENERIC); }).then(function () { setBusy(false); });
   });
@@ -602,6 +623,15 @@ ul,ol{padding:0;list-style:none}
   function showForm() {
     pick.hidden = true;
     form.hidden = false;
+  }
+  // The business they chose hides its address: back to the form with it chosen and the suburb box open. `from` is the
+  // words that brought up the list it came from, so the server finds it again.
+  var sentQuery = '', sentCid = '', sentAsked = '';
+  function askSuburb(c, from) {
+    showForm();
+    showErr('');
+    foundFor = from;
+    choose(c);
   }
   function showPick(out) {
     opts.innerHTML = '';
@@ -616,6 +646,7 @@ ul,ol{padding:0;list-style:none}
       b.appendChild(name); b.appendChild(where); if (bits.length) b.appendChild(more);
       b.addEventListener('click', function () {
         if (busy) return;
+        if (!c.address) return askSuburb(c, sentQuery); // the list came from the words in the business box
         showErr('');
         setBusy(true);
         post(withAd({ intent: 'pick', id: out.id, cid: c.cid })).then(answer).catch(function () { showErr(GENERIC); }).then(function () { setBusy(false); });

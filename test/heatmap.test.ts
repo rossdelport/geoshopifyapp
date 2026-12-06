@@ -25,6 +25,7 @@ import {
   cleanFirstName,
   cleanKeyword,
   cleanPickedKeyword,
+  cleanSuburb,
   coordinate,
   fallbackKeyword,
   gridPoints,
@@ -34,11 +35,13 @@ import {
   parseInfo,
   parseMapItems,
   parsePlaces,
+  parseSuburb,
   publicCheck,
   rankOf,
   resultLine,
   roundCentre,
   searchFrom,
+  suburbSearches,
   summarise,
   sureMatch,
   topRivals,
@@ -93,6 +96,11 @@ describe("the form", () => {
     expect(cleanKeyword("a".repeat(100))).toHaveLength(60);
     expect(cleanKeyword("  ")).toBeNull();
     expect(cleanKeyword("24/7")).toBeNull();
+    expect(cleanSuburb("  Earlwood   NSW 2206 ")).toBe("Earlwood NSW 2206");
+    expect(cleanSuburb("O’Connor")).toBe("O’Connor");
+    expect(cleanSuburb("<b>Joondalup</b>")).toBe("b Joondalup b");
+    expect(cleanSuburb("a".repeat(100))).toHaveLength(60);
+    for (const bad of ["", " ", "x", "6000", null, undefined, 42, { suburb: "Joondalup" }]) expect(cleanSuburb(bad)).toBeNull();
   });
 
   it("only takes a search word from the AI when it is a few plain words and not the business's own name", () => {
@@ -163,6 +171,27 @@ describe("finding the business", () => {
     expect(searchFrom("Australia/Darwin")).toBe("Darwin, Northern Territory, Australia");
     expect(searchFrom("Australia/Hobart")).toBe("Hobart, Tasmania, Australia");
     for (const no of ["Europe/London", "Pacific/Auckland", "Australia/", "Australia/Atlantis", "", null, undefined, 42, { tz: "Australia/Perth" }]) expect(searchFrom(no)).toBeNull();
+  });
+
+  it("looks a suburb up in their own state first, unless they named one, then Australia-wide", () => {
+    // Ross, 6 Dec 2026: a business that hides its address is asked its suburb, and the map starts there
+    expect(suburbSearches("Scarborough", "Perth, Western Australia, Australia")).toEqual(["Scarborough, Western Australia, Australia", "Scarborough, Australia"]);
+    expect(suburbSearches("Earlwood NSW", "Perth, Western Australia, Australia")).toEqual(["Earlwood NSW, Australia"]);
+    expect(suburbSearches("Joondalup 6027", "Perth, Western Australia, Australia")).toEqual(["Joondalup 6027, Australia"]);
+    expect(suburbSearches("Orange", null)).toEqual(["Orange, Australia"]);
+  });
+
+  it("takes the middle of the one place Google Maps found, only in Australia", () => {
+    // What Google Maps gave for "Earlwood" on 6 Dec 2026 (through Litescrape), cut down.
+    expect(parseSuburb({ place_results: { title: "Earlwood", address: "New South Wales 2206", gps_coordinates: { latitude: -33.924107299999996, longitude: 151.1255927 } } })).toEqual({
+      lat: -33.924107299999996,
+      lng: 151.1255927,
+    });
+    // a spelling Google doesn't know gives businesses, not a place
+    expect(parseSuburb({ local_results: [{ title: "AKZ Plumbing", gps_coordinates: { latitude: -33.95, longitude: 150.93 } }] })).toBeNull();
+    // Scarborough in Toronto is not a suburb we can map
+    expect(parseSuburb({ place_results: { gps_coordinates: { latitude: 43.7764258, longitude: -79.2317521 } } })).toBeNull();
+    for (const bad of [null, undefined, "x", { place_results: { gps_coordinates: { latitude: "-33.9", longitude: 151.1 } } }]) expect(parseSuburb(bad)).toBeNull();
   });
 
   it("puts two look-ups together: each business once, the best match for the words typed first, at most 5", () => {
@@ -464,8 +493,8 @@ describe("rankwithross.com.au/visibility, the page", () => {
     await send({ intent: "pick", id: "abc12345", cid: "99" });
     expect(vi.mocked(pickBusiness).mock.calls.at(-1)).toEqual(["abc12345", "99"]);
     // the profile they tapped in the list, and the words that brought it up, go along
-    await send({ first: "Sam", phone: "0400 123 456", business: "Smith Plumbing", cid: "99", asked: "smith plumb", tz: "Australia/Perth" });
-    expect(vi.mocked(startCheck).mock.calls.at(-1)![0]).toMatchObject({ business: "Smith Plumbing", cid: "99", asked: "smith plumb", keyword: null, timeZone: "Australia/Perth" });
+    await send({ first: "Sam", phone: "0400 123 456", business: "Smith Plumbing", cid: "99", asked: "smith plumb", tz: "Australia/Perth", suburb: "Joondalup" });
+    expect(vi.mocked(startCheck).mock.calls.at(-1)![0]).toMatchObject({ business: "Smith Plumbing", cid: "99", asked: "smith plumb", keyword: null, timeZone: "Australia/Perth", suburb: "Joondalup" });
 
     // while they type: the matching Google profiles, to our own page only
     const typing = await send({ intent: "find", q: "smith plumb", tz: "Australia/Perth" }, { "x-real-ip": "1.2.3.4" });

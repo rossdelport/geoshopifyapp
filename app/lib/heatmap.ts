@@ -22,7 +22,9 @@ export const SPOTS = GRID.size * GRID.size;
 export const FIND_ENDPOINT = "serper.google.serp.places";
 export const MAPS_ENDPOINT = "dataforseo.x.serp-google-maps-live-advanced";
 export const INFO_ENDPOINT = "dataforseo.x.business-data-google-my-business-info-live";
-export const HEATMAP_ENDPOINTS = [FIND_ENDPOINT, MAPS_ENDPOINT, INFO_ENDPOINT];
+/** Google Maps' own search, for the middle of the suburb a business that hides its address gives us (US$0.00015). */
+export const SUBURB_ENDPOINT = "litescrape.google.serp.maps";
+export const HEATMAP_ENDPOINTS = [FIND_ENDPOINT, MAPS_ENDPOINT, INFO_ENDPOINT, SUBURB_ENDPOINT];
 
 /** The exact words shown under the form, saved with every check. */
 export const HEATMAP_CONSENT = "Ross will call or text you about your result. By pressing the button you agree to that.";
@@ -37,6 +39,8 @@ export const HEATMAP_ERRORS = {
   google: "Google Maps didn’t answer. Please try again in a minute.",
   tooMany: "That’s a lot of checks for one day. Please come back tomorrow, or text Ross on 0400 369 865.",
   gone: "We couldn’t find that check. Please start again.",
+  suburb: "Your Google profile hides your address. Please type the suburb you’re based in.",
+  noSuburb: "We couldn’t find that suburb. Please check the spelling, like Joondalup or Earlwood.",
 };
 
 // ---------- The form ----------
@@ -58,6 +62,16 @@ export function cleanFirstName(raw: unknown): string | null {
 export function cleanBusiness(raw: unknown): string | null {
   const s = tidy(raw, 120);
   return s.length >= 2 && /[\p{L}\p{N}]/u.test(s) ? s : null;
+}
+
+/** The suburb a business that hides its address is based in, e.g. "Earlwood" or "Earlwood NSW". */
+export function cleanSuburb(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const s = tidy(raw, 60)
+    .replace(/[^\p{L}\p{N} ,.'’-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return s.length >= 2 && /\p{L}/u.test(s) ? s : null;
 }
 
 /** What customers search for, e.g. "emergency plumber": lower case, no quotes. */
@@ -157,6 +171,31 @@ const CITY_ZONES: [string, string[]][] = [
 export function searchFrom(timeZone: unknown): string | null {
   const zone = typeof timeZone === "string" && timeZone.startsWith("Australia/") ? timeZone.slice(10) : null;
   return (zone && CITY_ZONES.find(([, zones]) => zones.includes(zone))?.[0]) || null;
+}
+
+const STATE_WORDS = /\b(nsw|vic|qld|wa|sa|tas|nt|act|new south wales|victoria|queensland|western australia|south australia|tasmania|northern territory|australian capital territory)\b|\b\d{4}\b/i;
+
+/**
+ * What we ask Google Maps for to find the middle of the suburb they typed, best first. Their browser's state goes in
+ * first ("Scarborough" in Perth is not the one in Brisbane), unless they already named a state or a postcode; then
+ * Australia-wide, for someone checking a business in another state.
+ */
+export function suburbSearches(suburb: string, near: string | null): string[] {
+  const state = near?.split(", ")[1];
+  const anywhere = `${suburb}, Australia`;
+  return state && !STATE_WORDS.test(suburb) ? [`${suburb}, ${state}, Australia`, anywhere] : [anywhere];
+}
+
+/**
+ * The middle of the place Google Maps found for a suburb search, or null when Google gave a list of businesses
+ * instead of one place (a spelling it doesn't know), or a place outside Australia.
+ */
+export function parseSuburb(raw: unknown): { lat: number; lng: number } | null {
+  const gps = (raw as { place_results?: { gps_coordinates?: { latitude?: unknown; longitude?: unknown } } })?.place_results?.gps_coordinates;
+  const lat = num(gps?.latitude);
+  const lng = num(gps?.longitude);
+  if (lat === null || lng === null || lat > -9 || lat < -44.5 || lng < 112 || lng > 154.5) return null;
+  return { lat, lng };
 }
 
 /**
