@@ -17,9 +17,9 @@ import raw from "../home/visibility.html?raw";
 // GET: the page (app/home/visibility.html). GET ?r=<id>: the page with that check on it (a finished map can be opened
 // again by its link; it shows the business's public Google details and ranks, never the name or phone typed).
 // GET ?poll=<id>: that check as JSON, asked every second or two while the 49 searches run.
-// POST `intent=find` with `q`: the Google profiles that match what they have typed in the business box so far
-// ({ ok, list }), shown under the box to tap. POST: urlencoded `first`, `phone`, `business`, `cid` and `asked` (the
-// profile they tapped and the words that brought it up), `keyword` (only when they chose their own search word),
+// POST `intent=find` with `q` and `tz` (the browser's time zone, so Google is also searched from their city): the Google
+// profiles that match what they have typed in the business box so far ({ ok, list }), shown under the box to tap. POST: urlencoded `first`, `phone`, `business`, `cid` and `asked` (the
+// profile they tapped and the words that brought it up), `tz`, `keyword` (only when they chose their own search word),
 // `website` (honeypot) and the ad's tags; JSON reply StartResult ("running", "pick" with the businesses to choose
 // from, "capped", or an error). POST `intent=pick` with `id` and `cid`: the business they tapped on "Which one is
 // yours?". All the work is in app/lib/heatmap.server.ts.
@@ -50,7 +50,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await readSmallForm(request);
   if (!form) return reply({ ok: false, error: HEATMAP_ERRORS.generic }, 413);
   if (form.get("intent") === "find") {
-    const list = await suggestBusinesses(form.get("q"), clientIp(request));
+    const list = await suggestBusinesses(form.get("q"), clientIp(request), Date.now(), form.get("tz"));
     return Response.json({ ok: true, list }, { headers: { "Cache-Control": "no-store" } });
   }
   try {
@@ -64,6 +64,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             keyword: form.get("keyword"),
             cid: form.get("cid"),
             asked: form.get("asked"),
+            timeZone: form.get("tz"),
             honeypot: form.get("website"),
             ad: readAdTags(form),
             ip: clientIp(request),

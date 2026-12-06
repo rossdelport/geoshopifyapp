@@ -6,7 +6,8 @@
 // with no database in them are in lib/heatmap.ts.
 //
 // Limits, so it can't be abused or run up a bill: 8 tries a day per visitor, 80 look-ups an hour per visitor while
-// typing (GEO_HEATMAP_LOOKUPS_PER_DAY for everyone, default 5,000, about US$5), 4 maps a day per phone number, and for
+// typing (GEO_HEATMAP_LOOKUPS_PER_DAY for everyone, default 5,000, about US$10: two searches each from an Australian
+// browser, one from their own city and one from anywhere), 4 maps a day per phone number, and for
 // everyone together GEO_HEATMAPS_PER_DAY maps (default 200) and GEO_HEATMAP_USD_PER_DAY dollars (default US$20) in
 // 24 hours. Past those the person is still saved and Ross is told, so he can run their map himself (Admin > Map checks).
 
@@ -38,6 +39,7 @@ import {
   coordinate,
   fallbackKeyword,
   gridPoints,
+  mergeCandidates,
   parseInfo,
   parseMapItems,
   parsePlaces,
@@ -45,6 +47,7 @@ import {
   rankOf,
   resultLine,
   roundCentre,
+  searchFrom,
   summarise,
   sureMatch,
   topRivals,
@@ -95,6 +98,8 @@ export interface StartInput {
   /** The Google profile they tapped in the list under the box, and the words that brought that list up. */
   cid?: unknown;
   asked?: unknown;
+  /** Their browser's time zone (e.g. "Australia/Perth"): Google is also searched from that city. */
+  timeZone?: unknown;
   honeypot?: string | null;
   ad: AdTags;
   ip: string | null;
@@ -113,18 +118,28 @@ function tooManyFinds(key: string, now: number): boolean {
 // ---------- Finding the business on Google Maps ----------
 
 const found = new Map<string, { at: number; list: Candidate[] }>();
-const kept = (typed: string, now: number) => {
-  const hit = found.get(typed.toLowerCase());
+const findKey = (typed: string, near: string | null) => `${near ?? ""}|${typed.toLowerCase()}`;
+const kept = (typed: string, near: string | null, now: number) => {
+  const hit = found.get(findKey(typed, near));
   return hit && now - hit.at < FIND_KEEP_MS ? hit.list : null;
 };
 
-/** Google Maps' businesses for the words typed. An answer is reused for 10 minutes, so typing and then pressing the button pays once. */
-async function findBusinesses(typed: string, now: number): Promise<Candidate[]> {
-  const have = kept(typed, now);
+/**
+ * Google Maps' businesses for the words typed: searched from their own city (`near`, from their browser's time zone)
+ * and from anywhere in Australia, side by side, so a business with no address and few reviews still shows for the
+ * people near it (about US$0.002). An answer is reused for 10 minutes, so typing and then pressing the button pays once.
+ */
+async function findBusinesses(typed: string, now: number, near: string | null = null): Promise<Candidate[]> {
+  const have = kept(typed, near, now);
   if (have) return have;
-  const list = parsePlaces(await tregCall(FIND_ENDPOINT, { body: { q: typed, gl: "au", hl: "en" }, timeoutMs: 15_000, shopId: null }));
+  const ask = (location: string | null) =>
+    tregCall(FIND_ENDPOINT, { body: { q: typed, gl: "au", hl: "en", ...(location ? { location } : {}) }, timeoutMs: 15_000, shopId: null }).then(parsePlaces);
+  const answers = await Promise.allSettled(near ? [ask(near), ask(null)] : [ask(null)]);
+  const lists = answers.flatMap((a) => (a.status === "fulfilled" ? [a.value] : []));
+  if (!lists.length) throw (answers[0] as PromiseRejectedResult).reason;
+  const list = mergeCandidates(typed, lists);
   if (found.size > 2000) found.clear(); // never grows without end
-  found.set(typed.toLowerCase(), { at: now, list });
+  found.set(findKey(typed, near), { at: now, list });
   return list;
 }
 
@@ -152,13 +167,17 @@ export function forgetLookups() {
 
 const toPublic = ({ cid, name, address, rating, reviews, category }: Candidate): PublicCandidate => ({ cid, name, address, rating, reviews, category });
 
-/** The list under the business box: the Google profiles that match what they have typed so far. Empty when unsure or over a limit. */
-export async function suggestBusinesses(typed: unknown, ip: string | null, now = Date.now()): Promise<PublicCandidate[]> {
+/**
+ * The list under the business box: the Google profiles that match what they have typed so far, searched from their
+ * browser's time zone's city too. Empty when unsure or over a limit.
+ */
+export async function suggestBusinesses(typed: unknown, ip: string | null, now = Date.now(), timeZone: unknown = null): Promise<PublicCandidate[]> {
   const q = typeof typed === "string" ? cleanBusiness(typed) : null;
   if (!q || q.length < 3) return [];
-  if (!kept(q, now) && tooManySuggests(hashIp(ip), now)) return [];
+  const near = searchFrom(timeZone);
+  if (!kept(q, near, now) && tooManySuggests(hashIp(ip), now)) return [];
   try {
-    return (await findBusinesses(q, now)).map(toPublic);
+    return (await findBusinesses(q, now, near)).map(toPublic);
   } catch (err) {
     console.warn("[heatmap] a look-up while typing failed:", (err as Error).message);
     return [];
@@ -177,6 +196,7 @@ export async function startCheck(input: StartInput, now = new Date()): Promise<O
   const keyword = cleanKeyword(input.keyword) ?? ""; // empty: picked for them when the map starts
   const cid = typeof input.cid === "string" && /^[\w-]{1,40}$/.test(input.cid) ? input.cid : null;
   const asked = cid ? cleanBusiness(input.asked) : null;
+  const near = searchFrom(input.timeZone);
 
   const since = new Date(now.getTime() - DAY);
   const ipHash = hashIp(input.ip);
@@ -214,10 +234,10 @@ export async function startCheck(input: StartInput, now = new Date()): Promise<O
   let chosen: Candidate | undefined;
   try {
     // The profile they tapped comes from the list their own typing brought up. We only ever trust our own look-up.
-    list = await findBusinesses(asked ?? query, now.getTime());
+    list = await findBusinesses(asked ?? query, now.getTime(), near);
     chosen = cid ? list.find((c) => c.cid === cid) : undefined;
     if (cid && !chosen && asked && asked !== query) {
-      list = await findBusinesses(query, now.getTime());
+      list = await findBusinesses(query, now.getTime(), near);
       chosen = list.find((c) => c.cid === cid);
     }
   } catch (err) {
@@ -344,8 +364,8 @@ async function pickKeyword(row: Pick<HeatmapCheck, "business" | "query" | "categ
           maxTokens: 1000,
           style: false,
           system:
-            "You pick the words a customer types into Google Maps to find a business like this one. Give the service or trade only: 1 to 4 everyday words, lower case, Australian spelling. Never a business name, a place name, \"near me\" or \"best\". " +
-            "Examples: Perth Solar Panel Cleaners (House cleaning service): solar panel cleaning. Smith & Sons (Plumber): plumber. Bright Smiles Joondalup (Dental clinic): dentist. Loan Market Subiaco (Mortgage broker): mortgage broker.",
+            "You pick the words a customer types into Google Maps to find a business like this one. Give the service or trade only: 1 to 4 everyday words, lower case, Australian spelling. Never a business name, a brand or franchise name, any made-up word from the name, a place name, \"near me\" or \"best\": we want the words a customer who has never heard of the business would type. " +
+            "Examples: Perth Solar Panel Cleaners (House cleaning service): solar panel cleaning. Smith & Sons (Plumber): plumber. Bright Smiles Joondalup (Dental clinic): dentist. Loan Market Subiaco (Mortgage broker): mortgage broker. Coochie HydroGreen Scarborough (Lawn care service): lawn care.",
           prompt: `Business name: ${name}\nGoogle's category for it: ${row.category ?? "none"}\n\nThe name often says the real trade better than Google's category does.`,
           schema: z.object({ search: z.string() }),
         }),

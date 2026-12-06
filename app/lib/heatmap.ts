@@ -137,6 +137,49 @@ export function sureMatch(typed: string, list: Candidate[]): Candidate | null {
   return hits.length === 1 ? hits[0] : null;
 }
 
+// Australian time zones and the city Google is searched from for each (a browser in Canberra says Australia/Sydney).
+const CITY_ZONES: [string, string[]][] = [
+  ["Perth, Western Australia, Australia", ["Perth", "West", "Eucla"]],
+  ["Darwin, Northern Territory, Australia", ["Darwin", "North"]],
+  ["Adelaide, South Australia, Australia", ["Adelaide", "South", "Broken_Hill", "Yancowinna"]],
+  ["Brisbane, Queensland, Australia", ["Brisbane", "Queensland", "Lindeman"]],
+  ["Sydney, New South Wales, Australia", ["Sydney", "NSW", "ACT", "Canberra", "Lord_Howe", "LHI"]],
+  ["Melbourne, Victoria, Australia", ["Melbourne", "Victoria"]],
+  ["Hobart, Tasmania, Australia", ["Hobart", "Tasmania", "Currie"]],
+];
+
+/**
+ * The city to search Google from while they type: the main city of their browser's time zone, or null outside
+ * Australia. A business that hides its address and has few reviews only comes up when Google is searched from near it
+ * (Ross, 6 Dec 2026: Coochie HydroGreen Scarborough, a Perth lawn care business with no reviews, didn't show in the
+ * list at all, and came up first when Google was searched from Perth).
+ */
+export function searchFrom(timeZone: unknown): string | null {
+  const zone = typeof timeZone === "string" && timeZone.startsWith("Australia/") ? timeZone.slice(10) : null;
+  return (zone && CITY_ZONES.find(([, zones]) => zones.includes(zone))?.[0]) || null;
+}
+
+/**
+ * Two look-ups' businesses as one list (from their city first, then from anywhere): each business once, the ones whose
+ * name has the most of the words typed first (the last word may be half typed), at most 5. One look-up keeps Google's
+ * own order.
+ */
+export function mergeCandidates(typed: string, lists: Candidate[][]): Candidate[] {
+  if (lists.length < 2) return (lists[0] ?? []).slice(0, 5);
+  const want = words(typed);
+  const fit = (c: Candidate) => {
+    const have = words(c.name);
+    return want.filter((w) => have.some((n) => n.startsWith(w))).length;
+  };
+  const all: Candidate[] = [];
+  for (const c of lists.flat()) if (!all.some((a) => a.cid === c.cid)) all.push(c);
+  return all
+    .map((c, i) => ({ c, i, fit: fit(c) }))
+    .sort((a, b) => b.fit - a.fit || a.i - b.i)
+    .slice(0, 5)
+    .map((x) => x.c);
+}
+
 // ---------- The search word, when they didn't type one ----------
 
 /** The search word the AI picked, tidied: 1 to 5 plain words, never the business's own name. Null when it won't do. */

@@ -400,6 +400,10 @@ ul,ol{padding:0;list-style:none}
   var run = $('[data-run]'), done = $('[data-done]'), stop = $('[data-stop]'), cta = $('[data-cta]');
   var busy = false, id = null, fresh = false, toldMeta = false, started = 0, timer = null, drawn = '', pins = [], lastRanks = [], last = null;
   var SPOTS = 49, GIVE_UP_MS = 180000;
+  // Their time zone, so Google is also searched from their city: a business with no address and few reviews only
+  // shows up in a search made near it.
+  var TZ = '';
+  try { TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { TZ = ''; }
 
   var saved = null;
   try { saved = JSON.parse(document.getElementById('check').textContent); } catch (e) { saved = null; }
@@ -528,7 +532,7 @@ ul,ol{padding:0;list-style:none}
     if (typed.length < 3) { spinEl.hidden = true; closeList(); return; }
     typing = setTimeout(function () {
       spinEl.hidden = false;
-      post(new URLSearchParams({ intent: 'find', q: typed }))
+      post(new URLSearchParams({ intent: 'find', q: typed, tz: TZ }))
         .then(function (out) { if (mine === seq && out && out.ok && document.activeElement === biz) openList(out.list || [], typed); })
         .catch(function () { /* no list: the button still finds them */ })
         .then(function () { if (mine === seq) spinEl.hidden = true; });
@@ -587,6 +591,7 @@ ul,ol{padding:0;list-style:none}
     setBusy(true);
     var body = withAd({});
     ['first', 'phone', 'business', 'cid', 'asked', 'keyword', 'website'].forEach(function (k) { body.set(k, form.elements[k].value); });
+    body.set('tz', TZ);
     closeList();
     post(body).then(answer).catch(function () { showErr(GENERIC); }).then(function () { setBusy(false); });
   });
