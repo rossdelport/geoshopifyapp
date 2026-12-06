@@ -221,6 +221,19 @@ function PrivacyText() {
         never your name or phone number. We delete a check {heatmapMonths} months after you ran it, or sooner if you ask.
       </p>
 
+      <h2 style={h2} id="forms">
+        Forms in our Facebook and Instagram ads
+      </h2>
+      <p>
+        If you fill in a form in one of our Facebook or Instagram ads, Meta sends us what you gave, like your name, mobile
+        number, email address, your business&apos;s name and your answers to the form&apos;s questions. Meta keeps a copy
+        too, as Meta&apos;s own privacy policy says.
+      </p>
+      <p>
+        Ross uses it to see if our free trial suits your business and to call or text you about it and about Rank with
+        Ross. We delete it {callMonths} months after you sent the form, or sooner if you ask.
+      </p>
+
       <h2 style={h2}>Giveaway</h2>
       <p>
         If you enter our giveaway, we keep your store&apos;s website, your name, email address, what your store sells
@@ -282,6 +295,9 @@ function PrivacyText() {
         <b>Free Google Maps check:</b> to make your map, and so Ross can call or text you about your result and about
         Rank with Ross.
       </p>
+      <p>
+        <b>Forms in our ads:</b> to see if our free trial suits you, and so Ross can call or text you about it.
+      </p>
 
       <h2 style={h2}>Shoppers&apos; choices</h2>
       <p>
@@ -309,7 +325,7 @@ function PrivacyText() {
       <h2 style={h2}>Services we use</h2>
       <ul>
         <li>Railway (Singapore): runs the app.</li>
-        <li>Meta (Facebook and Instagram): our own ads, and the pixel on our home page, giveaway page and booking page described above.</li>
+        <li>Meta (Facebook and Instagram): our own ads, the forms in them, and the pixel on our home page, giveaway page and booking page described above.</li>
         <li>Google: Google Calendar and Google Meet, for calls booked on our website.</li>
         <li>Loom: plays Ross&apos;s video on our video pages, only after you press play.</li>
         <li>Supabase (Tokyo): stores the data.</li>
@@ -340,7 +356,7 @@ function PrivacyText() {
       <p>
         If you asked for a free check report by email, you can ask us for the email address we hold about you, or ask us
         to delete it. Do it the same way, or reply to any of our emails. If you joined the waitlist, entered the
-        giveaway, booked a call or ran the free Google Maps check, you can ask us for your details or ask us to delete
+        giveaway, booked a call, ran the free Google Maps check or filled in a form in our ads, you can ask us for your details or ask us to delete
         them the same way.
       </p>
     </main>
