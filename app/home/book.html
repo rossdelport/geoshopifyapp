@@ -474,6 +474,10 @@ ul{padding:0;list-style:none}
     btn.textContent = 'Booking your call…';
     var body = withAd(niche ? { start: chosen, for: niche } : { start: chosen, shopify: shopify, sales: salesEl.value });
     ['name', 'email', 'store', 'website'].forEach(function (k) { body.set(k, form.elements[k].value); });
+    // Ross's email gives the time where they are too, and their map check if they came from one.
+    if (tz) body.set('tz', tz);
+    var mapId = new URLSearchParams(location.search).get('map');
+    if (mapId) body.set('map', mapId.slice(0, 40));
     fetch('/book', { method: 'POST', body: body, headers: { Accept: 'application/json' }, credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
       .then(function (out) {

@@ -18,7 +18,8 @@ import raw from "../home/book.html?raw";
 // calendar isn't connected yet. Above the times, two questions (Ross, 6 Nov 2026): a Shopify brand? and sales a month;
 // the times only show for a Shopify brand selling A$5,000 or more a month. POST: urlencoded `start` (one of those
 // times), `name`, `email`, `store`, `shopify` ("yes"), `sales` (a value from SALES), `website` (honeypot) and the utm_*
-// tags, or `for` (a niche page's slug) in place of `shopify` and `sales`; JSON reply BookResult. The call goes into Ross's calendar with a Meet link.
+// tags, or `for` (a niche page's slug) in place of `shopify` and `sales`, plus `tz` (their browser's time zone) and
+// `map` (the free map check they came from, if any); JSON reply BookResult. The call goes into Ross's calendar with a Meet link.
 // POST `seen=1` (sent by the page once it is on screen, with the same tags): counts the visit for the ad chart on the
 // admin Overview (lib/book-stats.server.ts), reply 204. POST `answered=1` with `shopify` and `sales` (sent when someone
 // answers the two questions, with the same tags): counts their answers, once a person a day, even if they don't book.
@@ -90,6 +91,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       shopify: form.get("shopify"),
       sales: form.get("sales"),
       niche: form.get("for"),
+      map: form.get("map"),
+      tz: form.get("tz"),
       honeypot: form.get("website"),
       from: Object.fromEntries(["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].map((k) => [k, form.get(k)])),
       ad,

@@ -412,13 +412,16 @@ ul,ol{padding:0;list-style:none}
     if (document.referrer) body.set('ref', document.referrer.slice(0, 300));
     return body;
   }
-  // The booking button keeps the ad's tags, so a booked call still shows which ad it came from.
-  (function () {
+  // The booking button keeps the ad's tags, so a booked call still shows which ad it came from, and the map's id, so
+  // Ross's booking email carries their phone and map result.
+  function bookLink(mapId) {
     var q = new URLSearchParams(location.search), to = new URLSearchParams({ for: 'business' }), any = false;
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'].forEach(function (k) { if (q.get(k)) { to.set(k, q.get(k)); any = true; } });
     if (!any) { to.set('utm_source', 'visibility'); to.set('utm_medium', 'tool'); }
+    if (mapId) to.set('map', mapId);
     $('[data-book]').href = '/book?' + to.toString();
-  })();
+  }
+  bookLink(null);
 
   function showErr(msg) {
     err.textContent = '';
@@ -712,6 +715,7 @@ ul,ol{padding:0;list-style:none}
     done.hidden = c.status !== 'done';
     stop.hidden = working || c.status === 'done';
     cta.hidden = working;
+    bookLink(c.id);
     $('[data-cta-h]').textContent = fresh ? 'Ross will call you about your map.' : 'Want help with this?';
 
     if (working) {
