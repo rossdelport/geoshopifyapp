@@ -1,16 +1,18 @@
 // The book-a-call page's link to Ross's Google Calendar (rankwithross.com.au/book, Ross 3 Nov 2026).
 // Ross connects his calendar once in Admin > System (route dash.admin_.calendar.tsx). After that the page shows his
-// free times (Google's free/busy) and a booked call is added to his calendar with a Google Meet link; Google emails
-// the invite to the person who booked. Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (a Google Cloud OAuth client).
+// free times (Google's free/busy) and a booked call is added to his calendar with a Google Meet link. We email the
+// person who booked the time in their own time zone, with the Meet link and a calendar file (Google's own invite gives
+// Ross's Perth time, so it only goes out when we can't email). Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (a
+// Google Cloud OAuth client).
 
 import { randomUUID } from "node:crypto";
 import db from "../db.server";
 import { env } from "./env.server";
-import { emailConfigured, sendEmailMessage } from "./email.server";
+import { emailConfigured, senderIdentity, sendEmailMessage } from "./email.server";
 import { normalizeEmail } from "./check-lead.server";
 import { hashIp } from "./public-form.server";
-import { SITE } from "./tools/site";
-import { BOOK_ERRORS, CALL, fitSales, openSlots, rossTime, rossTimeShort, theirTime, type Busy } from "./booking";
+import { EMAIL_LOGO, SITE } from "./tools/site";
+import { BOOK_ERRORS, CALL, fitSales, leadTime, openSlots, rossTime, rossTimeShort, theirTime, type Busy } from "./booking";
 import { publicCheck, summarise } from "./heatmap";
 import { bookingNiche, vslPath } from "./vsl/pages";
 import { saveBooking } from "./book-stats.server";
@@ -209,7 +211,11 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
   if (!slots.includes(start)) return fail(409, BOOK_ERRORS.taken, slots);
 
   const end = new Date(Date.parse(start) + CALL.minutes * 60_000).toISOString();
-  await google(token, "calendars/primary/events?conferenceDataVersion=1&sendUpdates=all", {
+  // Google's invite gives the time in Ross's Perth time whatever the event says, and Outlook shows the same invite in
+  // the person's own time, so a Sydney lead saw both 10 am and 1 pm and joined 3 hours early (Ross, 7 Dec 2026). So
+  // Google sends nothing and we email them one time, in their own time zone. Only without email does Google's go out.
+  const ours = emailConfigured();
+  const event = await google<GoogleEvent>(token, `calendars/primary/events?conferenceDataVersion=1&sendUpdates=${ours ? "none" : "all"}`, {
     summary: `Rank with Ross call: Ross and ${name}`,
     description: `Booked at ${SITE}/book\n\nName: ${name}\nEmail: ${email}\n${about.join("\n")}`,
     start: { dateTime: start },
@@ -218,6 +224,17 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
     conferenceData: { createRequest: { requestId: randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } },
   });
   recent.set(ip, [...mine, now.getTime()]);
+  const meet = meetLink(event);
+  let told = false;
+  if (ours) {
+    const msg = callEmail({ name, start, end, tz: input.tz, meet, uid: event.iCalUID, now });
+    told = await sendEmailMessage({ to: [email], from: BOOKING_FROM, ...msg })
+      .then(() => true)
+      .catch((err) => {
+        console.error("[book] booked, but the email to the person failed", err);
+        return false;
+      });
+  }
   // Keep the call and the answers for Admin > Calls (Ross, 6 Nov 2026: "please store that information too").
   const ad = input.ad;
   // A niche page's booking keeps the page in place of a sales answer, which Admin > Calls shows as it is.
@@ -233,7 +250,6 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
       .filter(([, v]) => v)
       .map(([k, v]) => `${k}=${v}`)
       .join(", ");
-    const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
     const lines = [`<b>Name:</b> ${esc(name)}`, `<b>Email:</b> ${esc(email)}`, ...about.map((l) => {
       const [key, ...rest] = l.split(": ");
       return `<b>${key}:</b> ${esc(rest.join(": "))}`;
@@ -245,6 +261,10 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
     const when = [
       `<p style="margin:0;font-size:24px;font-weight:700">${rossTime(start)}</p>`,
       `<p style="margin:4px 0 16px;color:#555">Your time (Perth).${theirs ? ` For them it's ${esc(theirs)}.` : ""} It's in your Google Calendar with a Meet link.</p>`,
+      told
+        ? `<p style="margin:0 0 16px;color:#555">We emailed them the time as ${esc(leadTime(start, input.tz))}${meet ? ", with the Meet link" : ""}.</p>`
+        : `<p style="margin:0 0 16px;color:#b42318"><b>${ours ? "Our email to them failed" : "Email isn't set up, so Google sent them its invite in Perth time"}. Please send them the time (${esc(leadTime(start, input.tz))}) and the Meet link.</b></p>`,
+      meet ? "" : `<p style="margin:0 0 16px;color:#b42318"><b>Google made no Meet link. Please send them one.</b></p>`,
     ].join("");
     await sendEmailMessage({
       to: [env.alertEmail],
@@ -256,4 +276,95 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
     );
   }
   return { status: 200, result: { ok: true, start, email } };
+}
+
+type GoogleEvent = { iCalUID?: string; hangoutLink?: string; conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] } };
+
+/** The event's Google Meet link, if Google made one. */
+function meetLink(event: GoogleEvent | null | undefined): string | null {
+  const link = event?.hangoutLink ?? event?.conferenceData?.entryPoints?.find((e) => e.entryPointType === "video")?.uri;
+  return link && /^https:\/\/meet\.google\.com\//.test(link) ? link : null;
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** A calendar file for the call (times in UTC, so every calendar app shows it in the person's own time). */
+export function callIcs(o: { start: string; end: string; meet: string | null; uid?: string; now: Date }): string {
+  const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Rank with Ross//Book a call//EN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${o.uid && /^[\w.@-]{1,200}$/.test(o.uid) ? o.uid : `${randomUUID()}@rankwithross.com.au`}`,
+    `DTSTAMP:${stamp(o.now.toISOString())}`,
+    `DTSTART:${stamp(o.start)}`,
+    `DTEND:${stamp(o.end)}`,
+    "SUMMARY:Call with Ross (Rank with Ross)",
+    ...(o.meet ? [`DESCRIPTION:Join on Google Meet: ${o.meet}`, `LOCATION:${o.meet}`] : []),
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+}
+
+/**
+ * The email to the person who booked: the call's day and time once, in their own time zone ("Monday 7 December,
+ * 1:00 pm Sydney time"), the Google Meet link and a calendar file. It never shows Ross's Perth time to someone
+ * elsewhere. From Ross's own address, so a reply reaches him.
+ */
+export function callEmail(o: { name: string; start: string; end: string; tz: unknown; meet: string | null; uid?: string; now: Date }) {
+  const first = o.name.split(/\s+/)[0] || o.name;
+  const [day, time] = leadTime(o.start, o.tz).split(", ");
+  const purple = "#6c5cf2";
+  const font = "font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif;";
+  const join = o.meet
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 12px;"><tr>
+<td bgcolor="${purple}" style="background:${purple};border-radius:12px;">
+<a href="${esc(o.meet)}" style="display:inline-block;padding:14px 30px;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:12px;">Join the call on Google Meet</a>
+</td></tr></table>
+<p style="margin:0 0 22px;font-size:13px;line-height:1.5;color:#6e717a;word-break:break-all;">Or use this link: <a href="${esc(o.meet)}" style="color:${purple};text-decoration:none;">${esc(o.meet)}</a></p>`
+    : `<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#53565f;">Ross will email you the Google Meet link before the call.</p>`;
+  const html = `<!doctype html><html><body style="margin:0;padding:0;background:#f4f3f9;">
+<div style="display:none;max-height:0;overflow:hidden;">${esc(day)}, ${esc(time)}. Your free 15 minute call with Ross.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3f9;padding:36px 14px;${font}">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
+<tr><td align="center" style="padding:0 0 20px;font-size:21px;font-weight:700;letter-spacing:-0.02em;color:#0e0e13;">
+${EMAIL_LOGO}Rank with Ross
+</td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e9e7f3;border-radius:20px;padding:36px 32px;text-align:center;">
+<h1 style="margin:0 0 10px;font-size:23px;line-height:1.3;font-weight:700;letter-spacing:-0.01em;color:#0e0e13;">You’re booked, ${esc(first)}!</h1>
+<p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#53565f;">Your free 15 minute call with Ross is on:</p>
+<p style="margin:0;font-size:22px;line-height:1.3;font-weight:700;color:#0e0e13;">${esc(day)}</p>
+<p style="margin:2px 0 24px;font-size:22px;line-height:1.3;font-weight:700;color:${purple};">${esc(time)}</p>
+${join}
+<p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#53565f;">To add it to your calendar, open the file at the bottom of this email.</p>
+<p style="margin:0;font-size:14px;line-height:1.6;color:#53565f;">Need another time? Reply to this email, or text Ross on 0400 369 865.</p>
+</td></tr>
+<tr><td align="center" style="padding:20px 12px 0;font-size:12px;line-height:1.6;color:#6e717a;">
+You booked this call at <a href="${SITE}" style="color:#6e717a;text-decoration:underline;">rankwithross.com.au</a>.<br>${esc(senderIdentity().line)}
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+  const text = [
+    `You’re booked, ${first}!`,
+    "",
+    `Your free 15 minute call with Ross is on ${day}, ${time}.`,
+    "",
+    o.meet ? `Join the call on Google Meet: ${o.meet}` : "Ross will email you the Google Meet link before the call.",
+    "",
+    "To add it to your calendar, open the file at the bottom of this email.",
+    "Need another time? Reply to this email, or text Ross on 0400 369 865.",
+    "",
+    senderIdentity().line,
+  ].join("\n");
+  return {
+    subject: `Your call with Ross: ${leadTime(o.start, o.tz, true)}`,
+    html,
+    text,
+    attachments: [{ filename: "call-with-ross.ics", content: Buffer.from(callIcs(o)) }],
+  };
 }

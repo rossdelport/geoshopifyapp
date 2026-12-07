@@ -55,22 +55,45 @@ export function openSlots(now: Date, busy: Busy[], call = CALL): string[] {
   return out;
 }
 
-/** "Tuesday 4 November, 10:30 am" in Ross's time zone, for his email. */
-export function rossTime(iso: string, call = CALL): string {
-  const d = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-AU", { timeZone: call.timeZone, weekday: "long", day: "numeric", month: "long" }).format(d);
-  const time = new Intl.DateTimeFormat("en-AU", { timeZone: call.timeZone, hour: "numeric", minute: "2-digit" }).format(d);
-  return `${day}, ${time}`;
-}
-
-/** "Mon 7 Dec, 10:00 am" in Ross's time zone: short enough to show in full in a phone's inbox, so it leads his email's subject. */
-export function rossTimeShort(iso: string, call = CALL): string {
+/** "Tuesday 4 November, 10:30 am" (or, short, "Tue 4 Nov, 10:30 am") in this time zone. */
+function clockTime(iso: string, timeZone: string, short = false): string {
   const d = new Date(iso);
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-AU", { timeZone: call.timeZone, weekday: "short", day: "numeric", month: "short" }).formatToParts(d).map((x) => [x.type, x.value]),
+    new Intl.DateTimeFormat("en-AU", { timeZone, weekday: short ? "short" : "long", day: "numeric", month: short ? "short" : "long" })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
   );
-  const time = new Intl.DateTimeFormat("en-AU", { timeZone: call.timeZone, hour: "numeric", minute: "2-digit" }).format(d);
+  const time = new Intl.DateTimeFormat("en-AU", { timeZone, hour: "numeric", minute: "2-digit" }).format(d);
   return `${p.weekday} ${p.day} ${p.month}, ${time}`;
+}
+
+/** "Tuesday 4 November, 10:30 am" in Ross's time zone, for his email. */
+export const rossTime = (iso: string, call = CALL): string => clockTime(iso, call.timeZone);
+
+/** "Mon 7 Dec, 10:00 am" in Ross's time zone: short enough to show in full in a phone's inbox, so it leads his email's subject. */
+export const rossTimeShort = (iso: string, call = CALL): string => clockTime(iso, call.timeZone, true);
+
+/** The person's time zone from their browser ("Australia/Sydney") when it is a real one, else Ross's own (Perth). */
+export function leadZone(timeZone: unknown, call = CALL): string {
+  const tz = String(timeZone ?? "").trim();
+  if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$/.test(tz)) return call.timeZone;
+  try {
+    new Intl.DateTimeFormat("en-AU", { timeZone: tz });
+    return tz;
+  } catch {
+    return call.timeZone; // not a real time zone
+  }
+}
+
+/**
+ * The call's time for the person who booked: one time, in their own time zone, named the way the booking page names it
+ * ("Monday 7 December, 1:00 pm Sydney time"; short "Mon 7 Dec, 1:00 pm Sydney time"). A Sydney lead was once sent
+ * Google's invite, which gives the time in Ross's Perth time, while Outlook showed it in Sydney time, and joined 3 hours
+ * early (Ross, 7 Dec 2026). So the person only ever gets this time from us.
+ */
+export function leadTime(iso: string, timeZone: unknown, short = false, call = CALL): string {
+  const zone = leadZone(timeZone, call);
+  return `${clockTime(iso, zone, short)} ${zone.split("/").pop()!.replace(/_/g, " ")} time`;
 }
 
 /**

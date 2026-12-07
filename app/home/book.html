@@ -263,7 +263,7 @@ ul{padding:0;list-style:none}
           <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <h2 tabindex="-1">You’re booked!</h2>
           <p>Your call with Ross is on <b data-when></b>.</p>
-          <p>We sent an invite to <b data-email></b>. It has the Google Meet link.</p>
+          <p>We emailed the time and the Google Meet link to <b data-email></b>.</p>
         </div>
       </div>
     </div>
@@ -319,7 +319,7 @@ ul{padding:0;list-style:none}
 <script>
 // The calendar. First two questions: a Shopify brand? and sales a month. Only a Shopify brand selling A$5,000 or more
 // a month sees Ross's free times; anyone else gets a kind note. The times are shown in the visitor's own time zone:
-// pick a day, a time, then name, email and store. It posts to /book, which adds the call to Ross's Google Calendar, and Google emails the invite.
+// pick a day, a time, then name, email and store. It posts to /book, which adds the call to Ross's Google Calendar and emails them the time in their own time zone.
 // A booked call tells Meta "Lead" (no name or email), like joining the waitlist does. A fit (a Shopify brand selling
 // A$5,000 or more a month) tells Meta "SubmitApplication" once a visit, so the ads can learn who the real store owners are
 // before anyone books (Ross, 7 Nov 2026: about 300 ad visits, 0 bookings, so Meta only ever saw page views).
@@ -482,7 +482,8 @@ ul{padding:0;list-style:none}
       .then(function (r) { return r.json(); })
       .then(function (out) {
         if (out && out.ok) {
-          done.querySelector('[data-when]').textContent = longDay.format(new Date(chosen)) + ' at ' + clock.format(new Date(chosen)) + ' (' + place + ')';
+          // the same words as their email: "Monday 7 December, 1:00 pm Sydney time"
+          done.querySelector('[data-when]').textContent = longDay.format(new Date(chosen)) + ', ' + clock.format(new Date(chosen)) + ' ' + place;
           done.querySelector('[data-email]').textContent = out.email;
           form.hidden = true;
           intro.hidden = true;
