@@ -36,7 +36,11 @@ const wrongTries = new Map<string, number[]>(); // scrambled IP -> when
 let wrongAll: number[] = [];
 const sha = (s: string) => createHash("sha256").update(s).digest();
 
-export async function passwordSignIn(raw: unknown, ip: string | null, now = Date.now()): Promise<{ ok: true; setCookie: string } | { ok: false; error: string }> {
+/**
+ * Is this the admin password? Wrong tries count towards the limits above. Also used by Ross's Chrome extension, which
+ * sends the password with each request (routes/api.ext.tsx).
+ */
+export function checkAdminPassword(raw: unknown, ip: string | null, now = Date.now()): { ok: true } | { ok: false; error: string } {
   const password = adminPassword();
   if (!password) return { ok: false, error: PASSWORD_ERRORS.off };
   const who = hashIp(ip);
@@ -49,6 +53,12 @@ export async function passwordSignIn(raw: unknown, ip: string | null, now = Date
     return { ok: false, error: PASSWORD_ERRORS.wrong };
   }
   wrongTries.delete(who);
+  return { ok: true };
+}
+
+export async function passwordSignIn(raw: unknown, ip: string | null, now = Date.now()): Promise<{ ok: true; setCookie: string } | { ok: false; error: string }> {
+  const out = checkAdminPassword(raw, ip, now);
+  if (!out.ok) return out;
   return { ok: true, setCookie: await signInCookie(adminEmails()[0]) };
 }
 
