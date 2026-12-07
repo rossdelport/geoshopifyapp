@@ -21,6 +21,11 @@ export const env = {
   // A Google Cloud OAuth client, so Ross can connect his Google Calendar to rankwithross.com.au/book (lib/booking.server.ts).
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+  // Leads from the forms in Ross's Facebook and Instagram ads, emailed to him (lib/meta-leads.server.ts): the Meta app's
+  // secret (checks Meta's signature), the word Meta sends when the webhook is set up, and a Page key that can read leads.
+  metaAppSecret: process.env.META_APP_SECRET || "",
+  metaVerifyToken: process.env.META_VERIFY_TOKEN || "",
+  metaLeadsToken: process.env.META_LEADS_TOKEN || "",
 };
 
 export const isProd = process.env.NODE_ENV === "production";
