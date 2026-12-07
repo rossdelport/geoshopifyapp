@@ -22,7 +22,10 @@ export const SPOTS = GRID.size * GRID.size;
 export const FIND_ENDPOINT = "serper.google.serp.places";
 export const MAPS_ENDPOINT = "dataforseo.x.serp-google-maps-live-advanced";
 export const INFO_ENDPOINT = "dataforseo.x.business-data-google-my-business-info-live";
-/** Google Maps' own search, for the middle of the suburb a business that hides its address gives us (US$0.00015). */
+/**
+ * Google Maps' own search (US$0.00015): the middle of the suburb a business that hides its address gives us, and the
+ * business's own Google profile by its id (all its categories and what it says about itself), for the search word.
+ */
 export const SUBURB_ENDPOINT = "litescrape.google.serp.maps";
 export const HEATMAP_ENDPOINTS = [FIND_ENDPOINT, MAPS_ENDPOINT, INFO_ENDPOINT, SUBURB_ENDPOINT];
 
@@ -244,6 +247,21 @@ export function fallbackKeyword(name: string, category: string | null, address: 
   const all = words(name);
   const kept = all.filter((w) => !place.has(w) && !NOT_A_TRADE.has(w) && !/^\d+$/.test(w));
   return (kept.length ? kept : all).join(" ").slice(0, 60) || name.toLowerCase().slice(0, 60);
+}
+
+/** What the business's Google profile says about it: its categories (the main one first) and its own description. */
+export interface GoogleProfile {
+  categories: string[];
+  about: string | null;
+}
+
+/** Google Maps' answer for one place looked up by its id (Litescrape), as the profile; null when it has neither. */
+export function parseGoogleProfile(raw: unknown): GoogleProfile | null {
+  const place = (raw as { place_results?: { type?: unknown; description?: unknown } })?.place_results;
+  const types = Array.isArray(place?.type) ? place.type : typeof place?.type === "string" ? [place.type] : [];
+  const categories = types.map((t) => tidy(t, 80)).filter((t) => t && t !== "Service establishment").slice(0, 6);
+  const about = tidy(place?.description, 700) || null;
+  return categories.length || about ? { categories, about } : null;
 }
 
 /** The business's own spot from Google's profile answer (DataForSEO), for a business that hides its address. */

@@ -1,9 +1,9 @@
 // The free Google Maps check at rankwithross.com.au/visibility (Ross, 25 Nov 2026). Someone types their first name, phone
 // and business. As they type the business, the matching Google profiles show under the box and they tap theirs
-// (`suggestBusinesses`). We save them (Ross calls everyone who uses it), pick the search word a customer would use
-// (`pickKeyword`; they can type their own with "Try another search word"), search Google Maps from 49 spots around the
-// business (the `heatmap.run` job, about 30 seconds and US$0.10), show the map on the page, and email Ross. The rules
-// with no database in them are in lib/heatmap.ts.
+// (`suggestBusinesses`). We save them (Ross calls everyone who uses it), pick the search word a customer would use from
+// their Google profile (`pickKeyword`; they can type their own with "Try another search word"), search Google Maps from
+// 49 spots around the business (the `heatmap.run` job, about 30 seconds and US$0.10), show the map on the page, and
+// email Ross. The rules with no database in them are in lib/heatmap.ts.
 //
 // Limits, so it can't be abused or run up a bill: 8 tries a day per visitor, 80 look-ups an hour per visitor while
 // typing (GEO_HEATMAP_LOOKUPS_PER_DAY for everyone, default 5,000, about US$10: two searches each from an Australian
@@ -43,6 +43,7 @@ import {
   fallbackKeyword,
   gridPoints,
   mergeCandidates,
+  parseGoogleProfile,
   parseInfo,
   parseMapItems,
   parsePlaces,
@@ -57,6 +58,7 @@ import {
   sureMatch,
   topRivals,
   type Candidate,
+  type GoogleProfile,
   type MapItem,
   type PublicCheck,
   type Rank,
@@ -422,13 +424,29 @@ async function fail(id: string, why: string) {
   await sendNotice(id).catch((err) => console.error("[heatmap] could not email Ross:", (err as Error).message));
 }
 
+/** The business's own Google profile by its id: all its categories and what it says about itself. Null if no answer. */
+async function readProfile(cid: string): Promise<GoogleProfile | null> {
+  try {
+    const raw = await tregCall(SUBURB_ENDPOINT, { method: "GET", query: { data_cid: cid, gl: "au", hl: "en" }, timeoutMs: 12_000, shopId: null });
+    return parseGoogleProfile(raw);
+  } catch (err) {
+    console.warn("[heatmap] could not read the Google profile:", (err as Error).message);
+    return null;
+  }
+}
+
 /**
- * The Google Maps search a customer would type to find this business, for when the person didn't type one. Claude
- * reads the business name and Google's category (the name often says the trade better: Perth Solar Panel Cleaners is
- * filed under "House cleaning service"). With no AI, or an answer that won't do: the category, else the name.
+ * The Google Maps search a customer would type to find this business, for when the person didn't type one (Ross,
+ * 8 Dec 2026: "finds their business profile then searches for their main keyword or profile main service"). We read
+ * the business's whole Google profile (its main category, its other categories and what it says about itself) and
+ * Claude names its main service the way its customers say it. It is what the business does or sells, never a product
+ * phrase from its name: Slip Zero Solutions (anti-slip treatment for tiles) got "slip resistant tiles", tiles it
+ * doesn't sell, and showed nowhere. With no AI, or an answer that won't do: the main category, else the name.
  */
-export async function pickKeyword(row: Pick<HeatmapCheck, "business" | "query" | "category" | "address">): Promise<string> {
+export async function pickKeyword(row: Pick<HeatmapCheck, "business" | "query" | "category" | "address" | "cid">): Promise<string> {
   const name = row.business ?? row.query;
+  const profile = row.cid ? await readProfile(row.cid) : null;
+  const main = profile?.categories[0] ?? row.category;
   if (aiConfigured()) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -440,9 +458,18 @@ export async function pickKeyword(row: Pick<HeatmapCheck, "business" | "query" |
           maxTokens: 1000,
           style: false,
           system:
-            "You pick the words a customer types into Google Maps to find a business like this one. Give the service or trade only: 1 to 4 everyday words, lower case, Australian spelling. Never a business name, a brand or franchise name, any made-up word from the name, a place name, \"near me\" or \"best\": we want the words a customer who has never heard of the business would type. " +
-            "Examples: Perth Solar Panel Cleaners (House cleaning service): solar panel cleaning. Smith & Sons (Plumber): plumber. Bright Smiles Joondalup (Dental clinic): dentist. Loan Market Subiaco (Mortgage broker): mortgage broker. Coochie HydroGreen Scarborough (Lawn care service): lawn care.",
-          prompt: `Business name: ${name}\nGoogle's category for it: ${row.category ?? "none"}\n\nThe name often says the real trade better than Google's category does.`,
+            "You pick what a customer types into Google Maps to find a business like this one. First work out its main service: start from Google's main category, and use a narrower service only when the business's own words (its name and its Google description) show it mainly does one special job. Then give the words most of its customers type for that service: 1 to 4 everyday words, lower case, Australian spelling. " +
+            "Name what the business itself does or sells, the way its customers say it. Never a job it doesn't do, a product it doesn't sell, a business name, a brand or franchise name, a made-up word from the name, a place name, \"near me\" or \"best\": we want the words a customer who has never heard of the business would type. " +
+            "Examples: Smith & Sons (Plumber): plumber. Perth Solar Panel Cleaners (House cleaning service, says it cleans solar panels): solar panel cleaning. Bright Smiles Joondalup (Dental clinic): dentist. Loan Market Subiaco (Mortgage broker): mortgage broker. Coochie HydroGreen Scarborough (Lawn care service): lawn care. " +
+            "A tile contractor that says it treats slippery tiles so they grip better: anti slip tile treatment (not tiler, it doesn't lay tiles; not slip resistant tiles, it doesn't sell tiles).",
+          prompt: [
+            `Business name: ${name}`,
+            `Google's main category: ${main ?? "none"}`,
+            profile && profile.categories.length > 1 ? `Its other categories: ${profile.categories.slice(1).join(", ")}` : null,
+            profile?.about ? `What its Google profile says about it: ${profile.about}` : null,
+          ]
+            .filter(Boolean)
+            .join("\n"),
           schema: z.object({ search: z.string() }),
         }),
         // The person is watching the page: past 20 seconds the map starts with Google's category instead.
@@ -458,7 +485,7 @@ export async function pickKeyword(row: Pick<HeatmapCheck, "business" | "query" |
       clearTimeout(timer);
     }
   }
-  return fallbackKeyword(name, row.category, row.address);
+  return fallbackKeyword(name, main, row.address);
 }
 
 export async function runCheck(id: string): Promise<void> {

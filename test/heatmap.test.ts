@@ -29,6 +29,7 @@ import {
   coordinate,
   fallbackKeyword,
   gridPoints,
+  parseGoogleProfile,
   headline,
   mapView,
   mergeCandidates,
@@ -119,6 +120,25 @@ describe("the form", () => {
     expect(fallbackKeyword("Sunny Co", "Solar energy company", null)).toBe("solar energy");
     expect(fallbackKeyword("Joondalup Mobile Mechanics Pty Ltd", null, "1 Grand Blvd, Joondalup WA 6027")).toBe("mobile mechanics");
     expect(fallbackKeyword("Joondalup", null, "1 Grand Blvd, Joondalup WA 6027")).toBe("joondalup");
+  });
+
+  it("reads the business's Google profile: its categories, main one first, and what it says about itself", () => {
+    const raw = {
+      place_results: {
+        title: "Slip Zero Solutions",
+        type: ["Tile contractor", "Service establishment", "Flooring contractor"],
+        description: "Professional anti-slip tile treatment in Melbourne.\n\nIt is not a <b>coating</b>.",
+      },
+    };
+    expect(parseGoogleProfile(raw)).toEqual({
+      categories: ["Tile contractor", "Flooring contractor"],
+      about: "Professional anti-slip tile treatment in Melbourne. It is not a b coating /b .",
+    });
+    expect(parseGoogleProfile({ place_results: { type: "Plumber" } })).toEqual({ categories: ["Plumber"], about: null });
+    expect(parseGoogleProfile({ place_results: { description: "x".repeat(900) } })?.about).toHaveLength(700);
+    for (const bad of [null, {}, { local_results: [] }, { place_results: { type: ["Service establishment"], description: " " } }]) {
+      expect(parseGoogleProfile(bad)).toBeNull();
+    }
   });
 });
 

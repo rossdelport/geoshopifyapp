@@ -166,7 +166,7 @@ export async function checkForExtension(input: CheckInput, now = new Date()): Pr
     : quick.then(async (q) => {
         const p = q ?? (await whole);
         const business = p?.name ?? name ?? "";
-        return pickKeyword({ business, query: business, category: p?.category ?? null, address: p?.address ?? null });
+        return pickKeyword({ business, query: business, category: p?.category ?? null, address: p?.address ?? null, cid });
       });
 
   let from: { lat: number; lng: number } | null = null;
