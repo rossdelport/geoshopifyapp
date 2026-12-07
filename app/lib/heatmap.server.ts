@@ -23,6 +23,7 @@ import { hashIp } from "./public-form.server";
 import { cleanPhone } from "./giveaway";
 import { adName, type AdTags } from "./book-stats";
 import { SITE } from "./tools/site";
+import { EXTENSION_SOURCE } from "./extension";
 import {
   FIND_ENDPOINT,
   GRID,
@@ -137,7 +138,7 @@ const kept = (typed: string, near: string | null, now: number) => {
  * and from anywhere in Australia, side by side, so a business with no address and few reviews still shows for the
  * people near it (about US$0.002). An answer is reused for 10 minutes, so typing and then pressing the button pays once.
  */
-async function findBusinesses(typed: string, now: number, near: string | null = null): Promise<Candidate[]> {
+export async function findBusinesses(typed: string, now: number, near: string | null = null): Promise<Candidate[]> {
   const have = kept(typed, near, now);
   if (have) return have;
   const ask = (location: string | null) =>
@@ -291,7 +292,7 @@ export async function pickBusiness(id: unknown, cid: unknown, now = new Date()):
  * The middle of the suburb they typed, from Google Maps (US$0.00015 a search): searched in their own state first, then
  * Australia-wide. Null when Google doesn't know the place. Throws when Google didn't answer at all.
  */
-async function findSuburb(suburb: string, near: string | null): Promise<{ lat: number; lng: number } | null> {
+export async function findSuburb(suburb: string, near: string | null): Promise<{ lat: number; lng: number } | null> {
   let answered = false;
   let failure: unknown = null;
   for (const q of suburbSearches(suburb, near)) {
@@ -374,7 +375,7 @@ async function launch(id: string, c: Candidate, phone: string, now: Date, opts: 
   return { status: 200, result: { ok: true, state: "running", id } };
 }
 
-async function queueRun(id: string, business: Prisma.HeatmapCheckUpdateInput, now: Date) {
+export async function queueRun(id: string, business: Prisma.HeatmapCheckUpdateInput, now: Date) {
   await db.heatmapCheck.update({
     where: { id },
     data: { ...business, status: "queued", startedAt: now, finishedAt: null, points: Prisma.DbNull, done: 0, top3: null, found: null, avgRank: null, rivals: Prisma.DbNull },
@@ -426,7 +427,7 @@ async function fail(id: string, why: string) {
  * reads the business name and Google's category (the name often says the trade better: Perth Solar Panel Cleaners is
  * filed under "House cleaning service"). With no AI, or an answer that won't do: the category, else the name.
  */
-async function pickKeyword(row: Pick<HeatmapCheck, "business" | "query" | "category" | "address">): Promise<string> {
+export async function pickKeyword(row: Pick<HeatmapCheck, "business" | "query" | "category" | "address">): Promise<string> {
   const name = row.business ?? row.query;
   if (aiConfigured()) {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -603,7 +604,8 @@ export function heatmapNoticeEmail(row: HeatmapCheck): { subject: string; html: 
 /** Email Ross about a check. Throws when the email could not be sent. */
 export async function sendNotice(id: string): Promise<void> {
   const row = await db.heatmapCheck.findUnique({ where: { id } });
-  if (!row) return;
+  // A map Ross started himself from his Chrome extension: no email, he's watching it.
+  if (!row || row.utmSource === EXTENSION_SOURCE) return;
   if (!env.alertEmail || !emailConfigured()) {
     console.warn(`[heatmap] no email sent about ${id}: GEO_ALERT_EMAIL or the email sender isn't set`);
     return;

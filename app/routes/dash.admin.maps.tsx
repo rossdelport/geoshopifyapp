@@ -4,6 +4,7 @@ import db from "../db.server";
 import { requireAdmin } from "../lib/admin.server";
 import { adName } from "../lib/book-stats";
 import { SPOTS } from "../lib/heatmap";
+import { EXTENSION_SOURCE } from "../lib/extension";
 import { rerunCheck } from "../lib/heatmap.server";
 
 // Admin > Map checks (Ross, 25 Nov 2026: "i will then call anyone that uses it, so please save to a database"): everyone
@@ -27,7 +28,12 @@ function resultOf(r: { status: string; top3: number | null; found: number | null
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await requireAdmin(request);
-  const rows = await db.heatmapCheck.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+  // Maps Ross ran himself from his Chrome extension aren't people who used the check.
+  const rows = await db.heatmapCheck.findMany({
+    where: { OR: [{ utmSource: null }, { utmSource: { not: EXTENSION_SOURCE } }] },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  });
   return {
     rows: rows.map((r) => ({
       id: r.id,
