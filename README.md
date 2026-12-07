@@ -50,6 +50,7 @@ Postgres (Supabase, "geo" schema only)  ◄──  background worker (same proce
 | `GEO_ALERT_EMAIL` | Who is emailed when a store starts or leaves Done-for-you (hand outreach and the monthly call). Must be set at launch. |
 | `SHOPIFY_BILLING_TEST` | `true` = test charges (use for development stores). Not set = test charges too: set `false` at launch. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client for the book-a-call page (rankwithross.com.au/book). Redirect URI `https://rankwithross.com.au/dash/admin/calendar`; then Admin > System > Connect Google Calendar. |
+| `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_LEADS_TOKEN` | Emails Ross every lead from his Facebook and Instagram ad forms: the Meta app's secret, its webhook verify token, and a Page access token that can read leads (see `app/lib/meta-leads.server.ts`). |
 | `RUN_WORKER` | `false` to run a web-only process. |
 | `GEO_SELFTEST` | `1` = run a live end-to-end check at start-up and print it to the logs. |
 

@@ -20,6 +20,7 @@ import "./check.server";
 import "./waitlist.server";
 import "./giveaway.server";
 import "./heatmap.server";
+import "./meta-leads.server";
 import "./store-report.server";
 import "./install.server";
 import "./trusted-sites.server";
