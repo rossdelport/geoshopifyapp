@@ -26,6 +26,8 @@ export const EXTENSION_ERRORS = {
 export interface Profile {
   cid: string | null;
   placeId: string | null;
+  /** Google Maps' "0x...:0x..." id, which the reviews and posts look-ups use. */
+  featureId?: string | null;
   name: string;
   category: string | null;
   extraCategories: string[];
@@ -87,6 +89,7 @@ function toProfile(it: Record<string, unknown>, full: boolean): Profile | null {
   return {
     cid: text(it.cid, 40),
     placeId: text(it.place_id, 80),
+    featureId: text(it.feature_id, 80),
     name,
     category: text(it.category, 80),
     // "Service establishment" is a label Google adds to many service businesses; it isn't a category anyone chose.

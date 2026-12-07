@@ -7,6 +7,9 @@
 //   Google profile and the top 3's (DataForSEO business info, US$0.004 each), one Google Maps search from the business
 //   (US$0.002) and, when Ross typed none, the search word Claude's fast model picks (the map check's `pickKeyword`).
 //   About US$0.02 and 20 to 30 seconds.
+//   Version 2 also reads each one's newest reviews (how many in 30 days, how many got a reply) and Google posts
+//   (`activityFor`, Litescrape through Treg, US$0.00015 a look-up, about US$0.001 for all four), and how far each is
+//   from where the search was made.
 // - startMapForExtension: the 49-spot map, the same `heatmap.run` job as rankwithross.com.au/visibility (about
 //   US$0.10). Saved as a map check tagged EXTENSION_SOURCE, so Ross isn't emailed about it and it isn't listed as a
 //   lead; the extension shows the dots from /visibility?poll=<id>.
@@ -17,6 +20,7 @@ import db from "../db.server";
 import { tregCall } from "./treg.server";
 import { findBusinesses, findSuburb, pickKeyword, queueRun } from "./heatmap.server";
 import { GRID, INFO_ENDPOINT, MAPS_ENDPOINT, cleanBusiness, cleanKeyword, cleanSuburb, coordinate, roundCentre, searchFrom, type Candidate } from "./heatmap";
+import { REVIEWS_READ, activityChecks, emptyActivity, kmFrom, postActivity, reviewActivity, type Activity } from "./extension-tools";
 import {
   EXTENSION_ERRORS,
   EXTENSION_SOURCE,
@@ -71,7 +75,12 @@ export interface CheckInput {
   timeZone?: unknown;
 }
 
-export type ScoredProfile = Profile & Scored & { place: number };
+export type ScoredProfile = Profile & Scored & {
+  place: number;
+  /** Kilometres from where the search was made. Null when Google has no spot for it. */
+  km: number | null;
+  activity: Activity;
+};
 
 export interface CheckResult {
   ok: true;
@@ -87,6 +96,25 @@ export interface CheckResult {
   gap: Gap | null;
 }
 
+export const REVIEWS_ENDPOINT = "litescrape.google.maps.reviews";
+export const POSTS_ENDPOINT = "litescrape.google.maps.posts";
+
+/** How busy a Google profile is: its newest reviews and its Google posts. Never throws: a part Google didn't give is null ("?"). */
+export async function activityFor(p: Pick<Profile, "featureId" | "placeId">, now = new Date()): Promise<Activity> {
+  const id: Record<string, string> | null = p.featureId ? { data_id: p.featureId } : p.placeId ? { place_id: p.placeId } : null;
+  if (!id) return emptyActivity();
+  const get = (endpoint: string, query: Record<string, string | number>) =>
+    tregCall(endpoint, { method: "GET", query: { ...query, gl: "au", hl: "en" }, timeoutMs: 30_000, shopId: null }).catch((err) => {
+      console.warn(`[extension] ${endpoint} failed:`, (err as Error).message);
+      return null;
+    });
+  const [reviews, posts] = await Promise.all([
+    get(REVIEWS_ENDPOINT, { ...id, sort_by: "newestFirst", num: REVIEWS_READ }),
+    p.featureId ? get(POSTS_ENDPOINT, { data_id: p.featureId }) : Promise.resolve(null),
+  ]);
+  return { ...emptyActivity(), ...(reviewActivity(reviews, now) ?? {}), ...(postActivity(posts, now) ?? {}) };
+}
+
 /** Google's whole profile for one business, or null when Google didn't answer. */
 async function profileOf(cid: string): Promise<Profile | null> {
   try {
@@ -99,7 +127,7 @@ async function profileOf(cid: string): Promise<Profile | null> {
 }
 
 /** Google Maps' list for a search word from one spot, tried twice. Null when Google didn't answer. */
-async function mapList(keyword: string, spot: { lat: number; lng: number }): Promise<Profile[] | null> {
+export async function mapList(keyword: string, spot: { lat: number; lng: number }): Promise<Profile[] | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const raw = await tregCall(MAPS_ENDPOINT, {
@@ -162,24 +190,29 @@ export async function checkForExtension(input: CheckInput, now = new Date()): Pr
 
   const me = { cid, placeId: null };
   const others = list.filter((p) => !sameBusiness(p, me)).slice(0, 3);
-  // Each of the top 3's whole profile (about words, services), side by side; Google Maps' list row if one fails.
-  const [mine, ...theirs] = await Promise.all([whole, ...others.map((o) => (o.cid ? profileOf(o.cid) : Promise.resolve(null)))]);
   const listed = list.find((p) => sameBusiness(p, me)) ?? null;
+  // Each of the top 3's whole profile (about words, services) and how busy each profile is, side by side; Google Maps'
+  // list row if a profile fails. The business's own reviews start as soon as its profile (or list row) gives its id.
+  const mineActivity = whole.then((p) => activityFor(p ?? listed ?? { featureId: null, placeId: null }, now));
+  const [mine, ...theirs] = await Promise.all([whole, ...others.map((o) => (o.cid ? profileOf(o.cid) : Promise.resolve(null)))]);
+  const [myActivity, ...theirActivity] = await Promise.all([mineActivity, ...others.map((o, i) => activityFor(theirs[i] ?? o, now))]);
   const you = mine ?? listed;
   if (!you) return fail(EXTENSION_ERRORS.notFound);
   const rivals = others.map((o, i) => theirs[i] ?? o);
 
   const placeOf = (p: Profile) => list.findIndex((l) => sameBusiness(l, p)) + 1;
   const bench = benchmarkOf(rivals);
-  const scored = (p: Profile): ScoredProfile => ({ ...p, ...scoreProfile(p, bench), place: placeOf(p) });
+  const scored = (p: Profile, activity: Activity): ScoredProfile => ({ ...p, ...scoreProfile(p, bench), place: placeOf(p), km: kmFrom(p, from), activity });
+  const mineScored = scored({ ...you, cid }, myActivity);
   return {
     ok: true,
     checkedAt: now.toISOString(),
     keyword,
     from: { ...from, suburb: suburb ?? null },
     rough: !suburb && !you.address,
-    you: scored({ ...you, cid }),
-    rivals: rivals.map(scored),
+    // Tips about recent reviews, replies and posts are worth no points: the score stays as its README says.
+    you: { ...mineScored, checks: [...mineScored.checks, ...activityChecks(myActivity, now)] },
+    rivals: rivals.map((r, i) => scored(r, theirActivity[i])),
     gap: reviewsGap({ ...you, cid }, list[0] ?? null),
   };
 }

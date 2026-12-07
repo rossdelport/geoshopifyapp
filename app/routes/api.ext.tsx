@@ -2,6 +2,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { checkAdminPassword } from "../lib/admin.server";
 import { EXTENSION_ERRORS } from "../lib/extension";
 import { checkForExtension, findForExtension, startMapForExtension } from "../lib/extension.server";
+import { aiForExtension, areaForExtension, listingsForExtension, saveLeadForExtension, siteForExtension } from "../lib/extension-tools.server";
 import { clientIp } from "../lib/public-form.server";
 
 // rankwithross.com.au/api/ext: what Ross's Chrome extension asks (Ross, 7 Dec 2026; the extension is in the
@@ -13,6 +14,13 @@ import { clientIp } from "../lib/public-form.server";
 //   "find": { q, tz }: the Google profiles that match a typed name.
 //   "check": { cid, name, lat, lng, keyword, suburb, tz }: the business against the top 3 (lib/extension.server.ts).
 //   "map": { cid, name, keyword, lat, lng, ... }: start the 49-spot map; the extension then reads /visibility?poll=<id>.
+// Version 2 (7 Dec 2026, lib/extension-tools.server.ts):
+//   "site": { website, name, phone, services }: the website check.
+//   "ai": { name, website, trade, place }: ask ChatGPT, Gemini and Google's AI "best <trade> in <place>".
+//   "area": { keyword, suburb | lat+lng }: Google Maps from any suburb, why the top 3 are there, weak profiles.
+//   "listings": { name, area }: which listing sites Google shows the business on.
+//   "lead": { cid, name, ... }: save a business in Admin > Leads.
+// Map pictures come from /api/ext-tile/<z>/<x>/<y> (routes/api.ext-tile.$z.$x.$y.tsx).
 // Extension pages may call this from any site's tab because the extension has permission for this address; ordinary
 // web pages can't read the answers (no CORS headers here).
 
@@ -63,6 +71,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           reviews: body.reviews,
           suburb: body.suburb,
         });
+        return out.ok ? reply(out) : reply(out, out.status);
+      }
+      case "site": {
+        const out = await siteForExtension({ website: body.website, name: body.name, phone: body.phone, services: body.services });
+        return out.ok ? reply(out) : reply(out, out.status);
+      }
+      case "ai": {
+        const out = await aiForExtension({ name: body.name, website: body.website, trade: body.trade, place: body.place });
+        return out.ok ? reply(out) : reply(out, out.status);
+      }
+      case "area": {
+        const out = await areaForExtension({ keyword: body.keyword, suburb: body.suburb, lat: body.lat, lng: body.lng, timeZone: body.tz });
+        return out.ok ? reply(out) : reply(out, out.status);
+      }
+      case "listings": {
+        const out = await listingsForExtension({ name: body.name, area: body.area });
+        return out.ok ? reply(out) : reply(out, out.status);
+      }
+      case "lead": {
+        const out = await saveLeadForExtension({ ...body, cid: body.cid, name: body.name });
         return out.ok ? reply(out) : reply(out, out.status);
       }
       default:

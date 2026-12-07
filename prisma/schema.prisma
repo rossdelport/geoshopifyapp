@@ -932,3 +932,28 @@ model HeatmapCheck {
   @@index([ipHash, createdAt])
   @@index([startedAt])
 }
+
+// Businesses Ross saved as people to call, from his Chrome extension (Ross, 7 Dec 2026: "save any business as a lead
+// with one click, straight into the hub"). One row per Google business (by cid); saving again updates it.
+// Listed in Admin > Leads (routes/dash.admin.leads.tsx). Only public Google details and Ross's own note.
+model ExtLead {
+  id        String   @id @default(cuid())
+  cid       String   @unique // Google's id for the business
+  name      String
+  phone     String?
+  website   String?
+  address   String? // null when the business hides its address
+  category  String?
+  rating    Float?
+  reviews   Int?
+  keyword   String? // the search Ross was looking at
+  area      String? // the suburb he searched from
+  place     Int? // where Google Maps showed them for that search (0: not in the first 20)
+  score     Int? // our profile score, when he'd checked it
+  flags     String? // what looked weak, like "Only 4 reviews · No website"
+  note      String? // Ross's own words
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
