@@ -22,6 +22,8 @@ const h = vi.hoisted(() => {
     // Google Maps' answer for a suburb search ("Earlwood, New South Wales, Australia"): an Error means no answer
     suburb: (_q: string): unknown => null,
     spot: (_keyword: string, _where: string): unknown => null,
+    // Google Maps' answer for one business looked up by its id (its whole profile): an Error means no answer
+    profile: (_cid: string): unknown => null,
     calls: [] as { endpoint: string; body: unknown }[],
     // Claude's pick of the search word: null means no AI is set up, an Error means it failed
     ai: null as unknown,
@@ -93,7 +95,7 @@ vi.mock("../app/lib/treg.server", () => ({
   tregCall: vi.fn(async (endpoint: string, opts: { body?: unknown; query?: Record<string, unknown> }) => {
     h.calls.push({ endpoint, body: opts.body ?? opts.query });
     if (endpoint === "litescrape.google.serp.maps") {
-      const out = h.suburb(String(opts.query?.q));
+      const out = opts.query?.data_cid ? h.profile(String(opts.query.data_cid)) : h.suburb(String(opts.query?.q));
       if (out instanceof Error) throw out;
       return out;
     }
@@ -176,6 +178,7 @@ beforeEach(() => {
   h.suburb = (q) => (/^(scarborough|earlwood)\b/i.test(q) ? place(-31.8943696, 115.7576807) : { local_results: [{ title: "Some business" }] });
   h.ai = null;
   h.spot = () => answer(1);
+  h.profile = () => null;
   delete process.env.GEO_HEATMAPS_PER_DAY;
   delete process.env.GEO_HEATMAP_USD_PER_DAY;
   delete process.env.GEO_HEATMAP_LOOKUPS_PER_DAY;
@@ -468,23 +471,65 @@ describe("the 49 searches", () => {
     expect(h.calls).toHaveLength(0);
   });
 
-  it("picks the search word for them from the business name and Google's category, and tells the page", async () => {
+  it("picks the search word for them from their whole Google profile, and tells the page", async () => {
+    // Ross, 8 Dec 2026: "finds their business profile then searches for their main keyword or profile main service"
+    h.profile = (cid) =>
+      cid === "111"
+        ? { place_results: { title: "Perth Solar Panel Cleaners", type: ["Gutter cleaning service", "Service establishment", "Solar panel maintenance service"], description: "Your friendly solar panel cleaning team." } }
+        : null;
     h.ai = { search: " Solar Panel Cleaning " };
     const id = await start({ keyword: "", cid: "111", asked: "Perth Solar Panel Cleaners" });
     expect(row(id).keyword).toBe("");
     h.calls.length = 0;
     await runCheck(id);
+    expect(h.calls[0]).toEqual({ endpoint: "litescrape.google.serp.maps", body: { data_cid: "111", gl: "au", hl: "en" } });
     expect(h.asked).toHaveLength(1);
     expect(h.asked[0]).toMatchObject({ label: "heatmap.keyword", shopId: null });
-    expect(h.asked[0].prompt).toContain("Business name: Perth Solar Panel Cleaners");
-    expect(h.asked[0].prompt).toContain("Google's category for it: House cleaning service");
+    // the profile's own main category wins over the business box's (Google's categories change), and Google's
+    // catch-all "Service establishment" is left out
+    expect(h.asked[0].prompt).toBe(
+      "Business name: Perth Solar Panel Cleaners\nGoogle's main category: Gutter cleaning service\nIts other categories: Solar panel maintenance service\nWhat its Google profile says about it: Your friendly solar panel cleaning team.",
+    );
     // nothing about the person goes to the AI
     expect(JSON.stringify(h.asked[0])).not.toMatch(/Sam|0400/);
     expect(row(id)).toMatchObject({ status: "done", keyword: "solar panel cleaning" });
-    expect(h.calls).toHaveLength(49);
-    expect(h.calls.every((c) => (c.body as { keyword: string }[])[0].keyword === "solar panel cleaning")).toBe(true);
+    expect(h.calls.slice(1)).toHaveLength(49);
+    expect(h.calls.slice(1).every((c) => (c.body as { keyword: string }[])[0].keyword === "solar panel cleaning")).toBe(true);
     expect((await getPublicCheck(id))?.keyword).toBe("solar panel cleaning");
     expect(h.emails[0].html).toContain("<p><b>Search word:</b> solar panel cleaning</p>");
+  });
+
+  it("asks for the service the business sells, never a product phrase from its name (Slip Zero Solutions)", async () => {
+    // 8 Dec 2026: "slip resistant tiles" (tiles, which it doesn't sell) showed the business nowhere; its profile says it
+    // does anti-slip treatment for tiles, and that is what its customers search
+    h.places = { places: [{ title: "Slip Zero Solutions", rating: 5, ratingCount: 8, category: "Tile contractor", cid: "862" }] };
+    h.profile = () => ({
+      place_results: {
+        type: ["Tile contractor", "Service establishment", "Flooring contractor"],
+        description: "Slip Zero Solutions provides professional anti-slip tile treatment in Melbourne.\n\nIt is not a coating and does not require tile replacement.",
+      },
+    });
+    h.ai = { search: "anti slip tile treatment" };
+    h.spot = () => answer(2, "862");
+    const id = await start({ keyword: "", business: "Slip Zero Solutions", asked: "Slip Zero Solutions", suburb: "Scarborough" });
+    await runCheck(id);
+    expect(h.asked[0].prompt).toContain(
+      "Google's main category: Tile contractor\nIts other categories: Flooring contractor\nWhat its Google profile says about it: Slip Zero Solutions provides professional anti-slip tile treatment in Melbourne. It is not a coating",
+    );
+    // the rules ask for what the business does or sells, with a case like this one
+    expect(h.asked[0].system).toContain("Never a job it doesn't do, a product it doesn't sell");
+    expect(h.asked[0].system).toContain("not slip resistant tiles, it doesn't sell tiles");
+    expect(row(id)).toMatchObject({ status: "done", keyword: "anti slip tile treatment", top3: 49 });
+  });
+
+  it("still picks a search word when the whole profile can't be read", async () => {
+    h.profile = () => new Error("timeout");
+    h.ai = { search: "solar panel cleaning" };
+    const id = await start({ keyword: "", cid: "111", asked: "Perth Solar Panel Cleaners" });
+    await runCheck(id);
+    // the category from the business box stands in for the profile
+    expect(h.asked[0].prompt).toBe("Business name: Perth Solar Panel Cleaners\nGoogle's main category: House cleaning service");
+    expect(row(id)).toMatchObject({ status: "done", keyword: "solar panel cleaning" });
   });
 
   it("falls back to Google's category when the AI is off, fails, or answers with the business's own name", async () => {
