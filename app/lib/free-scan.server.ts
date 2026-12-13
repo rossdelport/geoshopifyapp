@@ -160,11 +160,10 @@ export async function saveAnswers(token: unknown, missedCall: unknown, quoteFoll
   return scanStatus(token);
 }
 
-/** The page's steps after the score, once each: pressed play on the video, pressed "Book a call". */
+/** The page's step after the score, once: pressed "Book a call". */
 export async function markStep(token: unknown, step: unknown, now = new Date()): Promise<void> {
-  if (!goodToken(token) || (step !== "video" && step !== "book")) return;
-  const field = step === "video" ? "videoAt" : "bookClickAt";
-  await db.freeScan.updateMany({ where: { token, [field]: null }, data: { [field]: now } });
+  if (!goodToken(token) || step !== "book") return;
+  await db.freeScan.updateMany({ where: { token, bookClickAt: null }, data: { bookClickAt: now } });
 }
 
 /** A call booked through /book with this scan's map (lib/booking.server.ts). */

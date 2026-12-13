@@ -183,13 +183,13 @@ export interface Result {
   /** Out of 100, rounded once. Null unless every line was checked. */
   total: number | null;
   complete: boolean;
-  /** At least one line we checked lost points: "your bucket may have a few leaks" is true. */
+  /** At least one line we checked lost points: the bucket drips. */
   leaks: boolean;
   /** The line that loses the most points, with what would help. */
   next: { label: string; fix: string } | null;
   /** Everything we can check is checked: only the owner's two answers are missing for a full score. */
   needsAnswers: boolean;
-  verdict: string;
+  verdict: string | null;
 }
 
 const MIN_SPOTS = SPOTS - 12; // the map check fails past 12 unanswered spots; the score needs the same
@@ -384,17 +384,15 @@ export function scoreScan(p: ScanParts): Result {
     leaks,
     next: lost[0] ? { label: lost[0].label, fix: lost[0].fix! } : null,
     needsAnswers,
-    verdict: verdictFor(total, leaks, needsAnswers),
+    verdict: verdictFor(total, needsAnswers),
   };
 }
 
-/** The line under the score. Praise is only for a strong score; "leaks" only when a line we checked lost points. */
-export function verdictFor(total: number | null, leaks: boolean, needsAnswers = false): string {
-  if (total === null && needsAnswers) return "Answer the two quick questions below to see your full score.";
-  if (total === null) return "We couldn’t finish every check, so there’s no full score yet. Here’s what we found.";
-  if (total >= 80) return leaks ? "That’s a strong result. Nice work. There are still a few small gaps below." : "That’s a strong result. Nice work.";
-  if (total >= 55) return leaks ? "A good base. Your bucket may have a few leaks, and they’re below." : "A good base.";
-  return leaks ? "Your bucket may have a few leaks. Here’s where work could be slipping through." : "Here’s what we found.";
+/** The line under the heading. Only when there's no full score, to say why (Ross, 13 Dec 2026: no line under a full score). */
+export function verdictFor(total: number | null, needsAnswers = false): string | null {
+  if (total !== null) return null;
+  if (needsAnswers) return "Answer the two quick questions below to see your full score.";
+  return "We couldn’t finish every check, so there’s no full score yet. Here’s what we found.";
 }
 
 // ---------- What the page sees ----------

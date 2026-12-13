@@ -21,7 +21,6 @@ CREATE TABLE "FreeScan" (
     "pillars" JSONB,
     "scoreVersion" TEXT,
     "scoredAt" TIMESTAMP(3),
-    "videoAt" TIMESTAMP(3),
     "bookClickAt" TIMESTAMP(3),
     "bookedAt" TIMESTAMP(3),
     "emailedAt" TIMESTAMP(3),

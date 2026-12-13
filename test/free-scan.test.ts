@@ -118,14 +118,14 @@ describe("the score", () => {
     expect(r.pillars.reduce((a, p) => a + p.max, 0)).toBe(100);
   });
 
-  it("praises a strong score and only talks about leaks when a line lost points", () => {
+  it("puts no line under a full score, and only talks about leaks when a line lost points", () => {
     const perfect = scoreScan(
       parts({ ranks: ranks(49, 0), reviews: 80, ai: { state: "ok", keyword: "k", place: "p", answers: ai([true, true, true]) }, answers: { missedCall: "yes", quoteFollowUp: "yes" } }),
     );
     expect(perfect.total).toBe(100);
     expect(perfect.leaks).toBe(false);
     expect(perfect.next).toBeNull();
-    expect(perfect.verdict).toBe("That’s a strong result. Nice work.");
+    expect(perfect.verdict).toBeNull();
 
     const weak = scoreScan(
       parts({
@@ -139,7 +139,7 @@ describe("the score", () => {
     );
     expect(weak.total).toBeLessThan(40);
     expect(weak.leaks).toBe(true);
-    expect(weak.verdict).toBe("Your bucket may have a few leaks. Here’s where work could be slipping through.");
+    expect(weak.verdict).toBeNull();
     // The biggest leak is the line that lost the most points: AI answers (all 25 lost, against 25 x 47/49 on the map).
     expect(weak.next?.label).toBe("Named in AI answers");
   });
@@ -220,17 +220,17 @@ describe("the score", () => {
 
   it("never uses an em dash or a promise in what it says", () => {
     const all = [scoreScan(parts()), scoreScan(parts({ website: { state: "none" }, reviews: 0, rating: null, answers: { missedCall: "no", quoteFollowUp: "no" } }))]
-      .flatMap((r) => [r.verdict, ...r.pillars.flatMap((p) => [p.title, p.question, ...p.evidence, ...p.items.flatMap((i) => [i.label, i.have, i.fix ?? ""])])])
+      .flatMap((r) => [r.verdict ?? "", ...r.pillars.flatMap((p) => [p.title, p.question, ...p.evidence, ...p.items.flatMap((i) => [i.label, i.have, i.fix ?? ""])])])
       .join("\n");
     expect(all).not.toContain("—");
     expect(all).not.toMatch(/guarantee|we will rank|top 3 spot|#1/i);
   });
 
-  it("chooses the verdict from the total", () => {
-    expect(verdictFor(85, false)).toBe("That’s a strong result. Nice work.");
-    expect(verdictFor(85, true)).toContain("a few small gaps");
-    expect(verdictFor(60, true)).toContain("A good base");
-    expect(verdictFor(30, false)).toBe("Here’s what we found.");
+  it("only says something under the heading when there's no full score", () => {
+    expect(verdictFor(85)).toBeNull();
+    expect(verdictFor(30)).toBeNull();
+    expect(verdictFor(null, true)).toContain("two quick questions");
+    expect(verdictFor(null)).toContain("no full score yet");
   });
 });
 

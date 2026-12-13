@@ -4,7 +4,6 @@ import { suggestBusinesses } from "../lib/heatmap.server";
 import { markStep, pickForScan, saveAnswers, scanStatus, startScan } from "../lib/free-scan.server";
 import { FREE_SCAN_CONSENT, FREE_SCAN_ERRORS, MARKETING_CONSENT } from "../lib/free-scan";
 import { readAdTags } from "../lib/book-stats";
-import { loomEmbed } from "../lib/vsl/render";
 import { clientIp, fromAnotherSite, readSmallForm } from "../lib/public-form.server";
 import font from "../fonts/inter-geo.woff2?url";
 import rossPhoto from "../home/ross.webp?url";
@@ -20,19 +19,14 @@ import raw from "../home/free-scan.html?raw";
 //   intent=pick     token, cid                 "Which one is yours?"
 //   intent=status   token                      their scan: progress, then the score
 //   intent=answers  token, missedCall, quote   their own two answers ("yes" or "no")
-//   intent=event    token, step                pressed play on the video, or "Book a call" (once each)
+//   intent=event    token, step                pressed "Book a call" (once)
 // The page keeps the token in the browser, so a refresh shows the same scan and never starts another.
-
-// Ross's 3 minute video, once it's recorded and on Loom ("anyone with the link can view"): its share id, the part after
-// loom.com/share/. Until then the page says he's still recording it and points to the call.
-const FREE_SCAN_LOOM: string | null = null;
 
 const page = raw
   .replaceAll("__FONT_URL__", () => font)
   .replaceAll("__ROSS_PHOTO__", () => rossPhoto)
   .replaceAll("__CONSENT__", () => FREE_SCAN_CONSENT)
   .replaceAll("__MARKETING__", () => MARKETING_CONSENT)
-  .replaceAll("__LOOM__", () => (FREE_SCAN_LOOM ? loomEmbed(FREE_SCAN_LOOM) : ""))
   .replace("<!-- META_PIXEL -->", () => `<script>\n${pixelHead.trim()}\n</script>`);
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {

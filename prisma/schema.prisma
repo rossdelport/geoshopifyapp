@@ -982,7 +982,6 @@ model FreeScan {
   pillars       Json? // the score's four parts with what we saw (Result in lib/free-scan.ts)
   scoreVersion  String?
   scoredAt      DateTime?
-  videoAt       DateTime? // pressed play on Ross's video
   bookClickAt   DateTime? // pressed "Book a call with Ross"
   bookedAt      DateTime? // booked a call (/book with this scan's map)
   emailedAt     DateTime? // Ross was emailed about it

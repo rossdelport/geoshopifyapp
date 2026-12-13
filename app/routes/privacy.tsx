@@ -231,8 +231,8 @@ function PrivacyText() {
         Maps check above, plus your mobile number, whether you ticked the box for tips and offers by text (and the words
         next to it), your answers to our two questions, and what our checks found: your website&apos;s address and what
         its home page shows, how many reviews nearby businesses have, what ChatGPT, Gemini and Google&apos;s AI said when
-        we asked them about your kind of business near you, and your score. We also note when you pressed play on
-        Ross&apos;s video, pressed Book a call, and booked.
+        we asked them about your kind of business near you, and your score. We also note when you pressed Book a call,
+        and when you booked.
       </p>
       <p>
         We email these details to Ross, so he can call or text you about your results. That is what you agree to when you
@@ -247,7 +247,7 @@ function PrivacyText() {
         Your results are never in a link. This browser keeps a random code for your check, so you can see your results
         again on this phone or computer. Nobody can open them without it. This page uses Meta&apos;s pixel like our other
         pages (in Europe and the UK it doesn&apos;t run here). It tells Meta when someone starts a check, picks a
-        business, sees a result, presses play or presses Book a call, never your name, phone number, business or score.
+        business, sees a result or presses Book a call, never your name, phone number, business or score.
         We delete a check {heatmapMonths} months after you ran it, or sooner if you ask.
       </p>
 

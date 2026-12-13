@@ -42,7 +42,7 @@ vi.mock("../app/db.server", () => {
           if (had) return Object.assign(had, update);
           const row = {
             id: `scan${++n}`, answers: null, profile: null, website: null, peers: null, ai: null, startedAt: null, finishedAt: null, score: null, pillars: null,
-            scoreVersion: null, scoredAt: null, videoAt: null, bookClickAt: null, bookedAt: null, emailedAt: null, crmStatus: null, createdAt: new Date("2026-12-13T02:00:00Z"),
+            scoreVersion: null, scoredAt: null, bookClickAt: null, bookedAt: null, emailedAt: null, crmStatus: null, createdAt: new Date("2026-12-13T02:00:00Z"),
             ...create,
           };
           h.scans.push(row);
@@ -227,13 +227,14 @@ describe("the page's view", () => {
     expect(scan().answers).toEqual({ missedCall: "no", quoteFollowUp: "no" });
   });
 
-  it("notes play and Book a call once each", async () => {
+  it("notes Book a call once, and nothing else", async () => {
     await startScan(input());
-    await markStep(scan().token, "video", new Date("2026-12-13T03:00:00Z"));
-    await markStep(scan().token, "video", new Date("2026-12-13T04:00:00Z"));
+    await markStep(scan().token, "book", new Date("2026-12-13T03:00:00Z"));
+    await markStep(scan().token, "book", new Date("2026-12-13T04:00:00Z"));
+    await markStep(scan().token, "video");
     await markStep(scan().token, "delete-everything");
-    expect(scan().videoAt).toEqual(new Date("2026-12-13T03:00:00Z"));
-    expect(scan().bookClickAt).toBeNull();
+    expect(scan().bookClickAt).toEqual(new Date("2026-12-13T03:00:00Z"));
+    expect(scan()).not.toHaveProperty("videoAt");
   });
 });
 
