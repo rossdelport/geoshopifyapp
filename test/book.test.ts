@@ -24,6 +24,7 @@ const h = vi.hoisted(() => {
     counted: [] as Record<string, unknown>[],
     calls: [] as Record<string, unknown>[],
     maps: {} as Record<string, Record<string, unknown>>,
+    scansBooked: [] as Record<string, unknown>[],
   };
 });
 
@@ -41,6 +42,12 @@ vi.mock("../app/db.server", () => ({
     },
     heatmapCheck: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => h.maps[where.id] ?? null),
+    },
+    freeScan: {
+      updateMany: vi.fn(async ({ where, data }: { where: { heatmapId: string }; data: Record<string, unknown> }) => {
+        h.scansBooked.push({ ...where, ...data });
+        return { count: 1 };
+      }),
     },
   },
 }));
@@ -547,6 +554,36 @@ describe("booking from a niche page", () => {
       expect(String(h.events[0].body.description)).toContain("From the page: https://rankwithross.com.au/for/business");
       expect(String(h.emails[0][2])).not.toContain("Phone:");
     }
+  });
+
+  it("books a tradie from the free scan with no website, and marks their scan as booked", async () => {
+    h.events = [];
+    h.emails = [];
+    h.calls = [];
+    h.scansBooked = [];
+    h.maps.cmxfreescan0000000000000a = {
+      id: "cmxfreescan0000000000000a",
+      phone: "+61400123456",
+      query: "Sams Plumbing",
+      business: "Sams Plumbing",
+      status: "done",
+      points: Array.from({ length: 49 }, (_, i) => (i < 7 ? 2 : 0)),
+      rivals: [],
+      lat: -31.74,
+      lng: 115.77,
+      finishedAt: new Date(),
+      freeScan: { score: 58 },
+    };
+    const out = await bookCall({ ...broker, store: "", niche: "business", map: "cmxfreescan0000000000000a", ip: "203.0.113.95" }, NOW);
+    expect(out.status).toBe(200);
+    const description = String(h.events[0].body.description);
+    expect(description).toContain("Website: none given");
+    expect(description).toContain("Free scan: Sams Plumbing, free scan 58/100, top 3 in 7 of 49 spots");
+    expect(h.calls[0]).toMatchObject({ store: "Sams Plumbing", sales: "Free scan" });
+    expect(h.scansBooked).toEqual([{ heatmapId: "cmxfreescan0000000000000a", bookedAt: NOW }]); // the where (bookedAt: null) is overwritten by the data here
+    // Without a map of ours, a website is still needed.
+    const none = await bookCall({ ...broker, store: "", niche: "business", start: openSlots(NOW, [])[2], ip: "203.0.113.96" }, NOW);
+    expect(none.status).toBe(400);
   });
 
   it("sends the map's id and their time zone from the pages", () => {

@@ -223,6 +223,34 @@ function PrivacyText() {
         never your name or phone number. We delete a check {heatmapMonths} months after you ran it, or sooner if you ask.
       </p>
 
+      <h2 style={h2} id="free-scan">
+        Free business check
+      </h2>
+      <p>
+        If you run our free business check (rankwithross.com.au/free-scan), we keep the same details as the free Google
+        Maps check above, plus your mobile number, whether you ticked the box for tips and offers by text (and the words
+        next to it), your answers to our two questions, and what our checks found: your website&apos;s address and what
+        its home page shows, how many reviews nearby businesses have, what ChatGPT, Gemini and Google&apos;s AI said when
+        we asked them about your kind of business near you, and your score. We also note when you pressed play on
+        Ross&apos;s video, pressed Book a call, and booked.
+      </p>
+      <p>
+        We email these details to Ross, so he can call or text you about your results. That is what you agree to when you
+        press the button. Tips and offers by text only come if you ticked that box, and you can reply STOP at any time. To
+        check your website we open its home page, like any visitor. To check AI answers we send your kind of business
+        and your suburb to our data suppliers, who ask ChatGPT, Gemini and Google for us, and an AI service (Anthropic)
+        reads the answers to find the businesses they name. We never send any of them your name or phone number. Ross may
+        also keep your first name, mobile, business and results in his customer system (GoHighLevel), so he can keep
+        track of who he has called.
+      </p>
+      <p>
+        Your results are never in a link. This browser keeps a random code for your check, so you can see your results
+        again on this phone or computer. Nobody can open them without it. This page uses Meta&apos;s pixel like our other
+        pages (in Europe and the UK it doesn&apos;t run here). It tells Meta when someone starts a check, picks a
+        business, sees a result, presses play or presses Book a call, never your name, phone number, business or score.
+        We delete a check {heatmapMonths} months after you ran it, or sooner if you ask.
+      </p>
+
       <h2 style={h2} id="forms">
         Forms in our Facebook and Instagram ads
       </h2>
@@ -298,6 +326,10 @@ function PrivacyText() {
         Rank with Ross.
       </p>
       <p>
+        <b>Free business check:</b> to run the checks and show you your score, and so Ross can call or text you about
+        your results and about Rank with Ross.
+      </p>
+      <p>
         <b>Forms in our ads:</b> to see if our free trial suits you, and so Ross can call or text you about it.
       </p>
 
@@ -332,10 +364,12 @@ function PrivacyText() {
         <li>Loom: plays Ross&apos;s video on our video pages, only after you press play.</li>
         <li>Supabase (Tokyo): stores the data.</li>
         <li>
-          Treg: gets public AI answers to buying questions, and Google Maps results for the free Google Maps check. It
-          gets the questions, or the business name and search words, never customer data or your name or phone number.
+          Treg: gets public AI answers to buying questions, and Google Maps results and AI answers for the free Google Maps
+          check and the free business check. It gets the questions, or the business name, suburb and search words, never
+          customer data or your name or phone number.
         </li>
         <li>OpenStreetMap: the map picture on the free Google Maps check.</li>
+        <li>GoHighLevel: if Ross switches it on, keeps the details of people who run the free business check, so he can keep track of his calls.</li>
         <li>Anthropic (Claude): reads AI answers and writes draft fixes from your product details. It never gets customer data.</li>
         <li>
           Resend: sends your monthly email report and free check reports (and tips, for people who asked for them). It

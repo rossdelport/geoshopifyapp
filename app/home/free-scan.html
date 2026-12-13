@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Free business check for tradies | Rank with Ross</title>
+<meta name="description" content="Find your business on Google and see how easy it is for local customers to find you, trust you and get in touch. Free.">
+<!-- rankwithross.com.au/free-scan (served by app/routes/free-scan.tsx): the free Tradie Growth Score (Ross's brief,
+     13 Dec 2026). Find your business on Google, give a first name and mobile, and we check the 4 things a customer
+     meets before they call: website and follow-up, Google Maps, reviews and AI answers (app/lib/free-scan.ts and
+     free-scan.server.ts). Everything is a POST to /free-scan, so no name, phone or token is ever in a link. The page
+     keeps the scan's token in this browser, so a refresh shows the same scan and never starts another. Ads send
+     people here, so it is kept out of search results. -->
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://rankwithross.com.au/free-scan">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rank with Ross">
+<meta property="og:title" content="Where could your business be leaking leads?">
+<meta property="og:description" content="Find your business on Google and see how easy it is for local customers to find you, trust you and get in touch. Free.">
+<meta property="og:url" content="https://rankwithross.com.au/free-scan">
+<meta property="og:image" content="https://rankwithross.com.au/og/home.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="__FONT_URL__" as="font" type="font/woff2" crossorigin>
+<style>
+/* The same font, colours and buttons as the map check (app/home/visibility.html) and the booking page */
+@font-face{font-family:Inter;src:url(__FONT_URL__) format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter Fallback";src:local("Arial");ascent-override:93.51%;descent-override:23.28%;line-gap-override:0%;size-adjust:103.6%}
+@font-face{font-family:"Inter Display Fallback";src:local("Arial");font-weight:400 500;ascent-override:98.85%;descent-override:24.61%;line-gap-override:0%;size-adjust:98%}
+@font-face{font-family:"Inter Display Fallback";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 700;ascent-override:104.17%;descent-override:25.94%;line-gap-override:0%;size-adjust:93%}
+
+:root{
+  --ink:#0e0e13;--ink-2:#53565f;--head:#25272e;--text:#666972;--soft:#6e717a;
+  --line:#ececf0;--bg-2:#f6f6f9;
+  --accent:#6c5cf2;--accent-hi:#8476f7;--accent-lo:#5a49e6;--accent-ink:#5442df;
+  --accent-50:#f2f0fe;--accent-100:#e4e0fd;--accent-ring:rgba(108,92,242,.35);
+  --t1:#aba3f4;--t2:#bbb4f6;--t3:#dcd9fc;
+  /* good / needs a look / bad, and the map's dots */
+  --top:#15803d;--mid:#f5a524;--low:#dc2626;--out:#3b3d46;
+  --good-50:#eaf6ee;--warn-50:#fff5e3;--bad-50:#fdecec;
+  --font:Inter,"Inter Fallback",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --disp:Inter,"Inter Display Fallback",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --gut:16px;
+}
+@media (min-width:640px){:root{--gut:24px}}
+@media (min-width:1024px){:root{--gut:40px}}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--text);font-family:var(--font);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip}
+img,svg{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p,ul,ol{margin:0}
+ul,ol{padding:0;list-style:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+::selection{background:var(--accent-100);color:var(--ink)}
+[hidden]{display:none!important}
+.wrap{max-width:1160px;margin:0 auto;padding:0 var(--gut)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.eyebrow{display:inline-flex;align-items:center;gap:7px;margin-bottom:14px;padding:5px 12px;border-radius:999px;background:var(--accent-50);font-size:13px;font-weight:600;color:var(--accent-ink)}
+.h1{font-family:var(--disp);color:var(--ink-2);font-weight:450;font-size:clamp(2.1rem,1.35rem + 2.6vw,3.3rem);line-height:1.06;letter-spacing:-.04em;text-wrap:balance}
+.h1 b{color:var(--ink);font-weight:600}
+.lead{font-size:clamp(1.04rem,1rem + .25vw,1.2rem);line-height:1.55;letter-spacing:-.01em;text-wrap:pretty}
+.h2{font-family:var(--disp);font-size:clamp(1.5rem,1.15rem + 1.2vw,2.1rem);line-height:1.12;font-weight:600;letter-spacing:-.035em;color:var(--ink);text-wrap:balance;outline:none}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:11px;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:transform .15s ease,box-shadow .2s ease,background .2s ease}
+.btn:active{transform:scale(.97)}
+.btn-pri{color:#fff;background:linear-gradient(180deg,#7262f4,#5f4feb);border:1px solid var(--accent-lo);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 2px rgba(60,40,190,.25),0 8px 20px -8px rgba(108,92,242,.7)}
+.btn-pri:hover{background:linear-gradient(180deg,#6a5af1,#5544e3)}
+.btn-pri[aria-disabled="true"]{opacity:.7;cursor:default}
+.btn-sec{color:var(--head);background:#fff;border:1px solid #e2e2e8;box-shadow:0 1px 2px rgba(18,18,40,.06)}
+.btn-sec:hover{border-color:#cfcfd8}
+.btn-sm{height:38px;padding:0 15px;font-size:14px;border-radius:9px}
+.link{color:var(--accent-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+.top{display:flex;align-items:center;height:64px}
+.logo{display:inline-flex;align-items:center;gap:9px;font-size:21px;font-weight:650;letter-spacing:-.03em;color:var(--ink)}
+.mark{flex:none;width:28px;height:28px;border-radius:50%;background:#6c5cf2 url(/brand/ross-mark.webp) center/cover}
+
+/* ---------- The first screen: the words, then the search box (the one thing to do) ---------- */
+.hero{display:grid;gap:22px;padding-top:clamp(4px,2.5vw,36px);padding-bottom:clamp(48px,8vw,96px);grid-template-areas:"tx" "form" "more"}
+@media (min-width:1000px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"tx form" "more form";grid-template-rows:auto 1fr;column-gap:64px;row-gap:28px;align-items:start}.hero-tx{padding-top:30px}}
+.hero-tx{grid-area:tx}
+.hero-form{grid-area:form}
+.hero-more{grid-area:more}
+.hero .lead{margin-top:16px;max-width:31em}
+
+.stage{border-radius:22px;padding:clamp(8px,3vw,32px);background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 16%),radial-gradient(62% 48% at 50% 112%,rgba(255,255,255,.95),rgba(255,255,255,0) 72%),linear-gradient(180deg,var(--t1),var(--t2) 64%,var(--t3))}
+.card{padding:clamp(18px,3vw,28px);border-radius:18px;background:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.3),0 30px 60px -24px rgba(45,30,140,.55)}
+.f{display:block;margin-top:16px}
+.f-l{display:block;margin-bottom:6px;font-size:14px;font-weight:600;color:var(--head)}
+.f-big{font-size:16px}
+.f-i{width:100%;height:50px;padding:0 14px;border-radius:12px;border:1px solid #dedee6;background:#fff;font:inherit;font-size:16px;color:var(--ink);transition:border-color .2s,box-shadow .2s}
+.f-i::placeholder{color:#a5a7b0}
+.f-i:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.f-i[aria-invalid="true"]{border-color:#dc2626}
+.f-h{display:block;margin-top:6px;font-size:13px;color:var(--soft)}
+.ac{position:relative}
+.ac .f-i{padding-right:42px}
+.ac-spin{position:absolute;right:14px;top:17px;width:16px;height:16px;border-radius:50%;border:2px solid #dedee6;border-top-color:var(--accent);animation:spin .7s linear infinite}
+.ac-list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);padding:6px;border-radius:14px;border:1px solid #e3e3ea;background:#fff;box-shadow:0 18px 40px -16px rgba(24,20,60,.4)}
+.ac-o{padding:9px 10px;border-radius:10px;cursor:pointer}
+.ac-o b{display:block;font-size:15px;line-height:1.3;font-weight:600;color:var(--ink)}
+.ac-o span{display:block;overflow:hidden;font-size:13px;line-height:1.4;white-space:nowrap;text-overflow:ellipsis;color:var(--text)}
+.ac-o span + span{color:var(--soft)}
+.ac.open + .f-h{visibility:hidden}
+.ac-o:hover,.ac-o[aria-selected="true"]{background:var(--accent-50)}
+.ac-none{padding:9px 10px;font-size:14px;line-height:1.45;color:var(--text)}
+.ac-by{padding:6px 10px 2px;font-size:11.5px;text-align:right;color:var(--soft)}
+.two{display:grid;gap:0 12px}
+@media (min-width:480px){.two{grid-template-columns:1fr 1fr}}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.go{width:100%;height:52px;margin-top:18px;font-size:16px}
+.small{margin-top:12px;font-size:12.5px;line-height:1.5;text-align:center;color:var(--soft)}
+.small a{text-decoration:underline;text-underline-offset:2px}
+.err{margin-bottom:12px;padding:10px 14px;border-radius:12px;background:var(--bad-50);font-size:14px;line-height:1.5;color:#b91c1c}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* The business they picked, with "Change" */
+.chosen{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--accent-50)}
+.chosen svg{flex:none;width:22px;height:22px;margin-top:1px;padding:4px;border-radius:50%;background:var(--top);color:#fff}
+.chosen div{flex:1;min-width:0}
+.chosen b{display:block;font-size:15.5px;line-height:1.3;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.chosen span{display:block;font-size:13px;line-height:1.45;color:var(--text)}
+.chosen button{flex:none;font-size:13.5px;font-weight:600;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+.opt-in{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:13.5px;line-height:1.45;color:var(--head);cursor:pointer}
+.opt-in input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+
+/* "Which one is yours?" */
+.pick-h{font-size:20px;line-height:1.2;font-weight:600;letter-spacing:-.03em;color:var(--ink);outline:none}
+.pick-p{margin-top:4px;font-size:14.5px}
+.opts{display:grid;gap:8px;margin-top:16px}
+.opt{display:block;width:100%;padding:12px 14px;border-radius:13px;border:1px solid #e3e3ea;background:#fff;text-align:left;transition:border-color .15s,background .15s}
+.opt:hover{border-color:var(--accent);background:var(--accent-50)}
+.opt b{display:block;font-size:15.5px;font-weight:600;color:var(--ink)}
+.opt span{display:block;font-size:13.5px;line-height:1.45;color:var(--text)}
+.opt[aria-disabled="true"]{opacity:.6;cursor:default}
+.back{display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-size:14px;font-weight:500;color:var(--soft)}
+.back:hover{color:var(--ink)}
+.back svg{width:16px;height:16px}
+
+/* The 4 things we check, under the words */
+.four-h{font-size:15px;font-weight:600;color:var(--head)}
+.four{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.four li{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:14px;background:var(--bg-2);font-size:14.5px;line-height:1.3;font-weight:600;color:var(--head)}
+.ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#fff;color:var(--accent-ink);box-shadow:0 0 0 1px rgba(18,18,40,.06)}
+.ic svg{width:19px;height:19px}
+.ticks{display:grid;gap:10px;margin-top:20px}
+.ticks li{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--head)}
+.ticks svg{flex:none;width:22px;height:22px;padding:4px;border-radius:50%;background:var(--accent-50);color:var(--accent-ink)}
+
+/* ---------- The checks, while they run ---------- */
+.scan,.out{padding-top:clamp(4px,2vw,28px)}
+.res-h{font-family:var(--disp);font-size:clamp(1.7rem,1.2rem + 1.7vw,2.5rem);line-height:1.1;font-weight:600;letter-spacing:-.035em;color:var(--ink);text-wrap:balance;outline:none;overflow-wrap:anywhere}
+.res-sub{margin-top:8px;font-size:15px}
+.scan-grid{display:grid;gap:18px;margin-top:22px}
+@media (min-width:900px){.scan-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:start}}
+.panel{padding:clamp(18px,2.6vw,26px);border-radius:18px;background:#fff;box-shadow:0 0 0 1px rgba(18,18,40,.08),0 20px 44px -30px rgba(45,30,140,.45)}
+.p-h{font-family:var(--disp);font-size:clamp(1.2rem,1.05rem + .6vw,1.45rem);line-height:1.2;font-weight:600;letter-spacing:-.03em;color:var(--ink);text-wrap:balance;outline:none}
+.p-p{margin-top:6px;font-size:15px}
+.steps{display:grid;gap:4px}
+.steps li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+.steps b{font-size:15.5px;font-weight:600;color:var(--head)}
+.steps em{grid-column:2;font-style:normal;font-size:13.5px;color:var(--soft)}
+.st{grid-row:1/3;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--bg-2);color:var(--soft)}
+.st svg{width:16px;height:16px}
+.st.checking{background:var(--accent-50)}
+.st.checking::after{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-100);border-top-color:var(--accent);animation:spin .8s linear infinite}
+.st.done{background:var(--top);color:#fff}
+.st.unavailable{background:#ebebef;color:var(--ink-2)}
+.when{margin-top:14px;font-size:13px;line-height:1.5;color:var(--soft)}
+
+/* 49 small dots: one per Google Maps search, filling in as they come back */
+.grid49{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(5px,1.6vw,8px);width:min(100%,250px);margin-top:16px;padding:12px;border-radius:14px;background:var(--bg-2)}
+.grid49 i{display:block;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(83,86,95,.25);transition:background .25s}
+.grid49 i.t{background:var(--top);box-shadow:none}.grid49 i.m{background:var(--mid);box-shadow:none}.grid49 i.l{background:var(--low);box-shadow:none}.grid49 i.o{background:var(--out);box-shadow:none}.grid49 i.f{background:#c9cad3;box-shadow:none}
+.grid49 i.me{outline:2px solid var(--ink);outline-offset:2px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:12.5px;color:var(--head)}
+.key li{display:inline-flex;align-items:center;gap:6px}
+.dot{flex:none;width:10px;height:10px;border-radius:50%}
+.dot.t{background:var(--top)}.dot.m{background:var(--mid)}.dot.l{background:var(--low)}.dot.o{background:var(--out)}
+
+/* The two questions only they can answer */
+.q{padding:14px 0;border-bottom:1px solid var(--line)}
+.q:last-of-type{border-bottom:0;padding-bottom:4px}
+.q-l{font-size:15px;line-height:1.45;font-weight:600;color:var(--head)}
+.yn{display:flex;gap:8px;margin-top:10px}
+.yn button{flex:1;height:44px;border-radius:11px;border:1px solid #dedee6;background:#fff;font-size:15px;font-weight:600;color:var(--head);transition:background .15s,border-color .15s}
+.yn button:hover{border-color:var(--accent)}
+.yn button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-50);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+.saved{min-height:1.5em;margin-top:8px;font-size:13px;color:var(--top)}
+
+/* ---------- The result ---------- */
+.out-top{display:grid;gap:18px;align-items:center}
+@media (min-width:760px){.out-top{grid-template-columns:200px minmax(0,1fr);gap:36px}}
+.bucket{width:min(38vw,150px);margin:0 auto}
+@media (min-width:760px){.bucket{width:200px}}
+.bucket .water{transition:transform 1.4s cubic-bezier(.2,.8,.2,1)}
+.bucket .drip{animation:drip 1.6s ease-in infinite}
+.bucket .drip:nth-of-type(2){animation-delay:.55s}
+.bucket .drip:nth-of-type(3){animation-delay:1.1s}
+@keyframes drip{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(26px);opacity:0}}
+.out .lead{margin-top:10px}
+.next{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--warn-50);font-size:15px;line-height:1.5;color:var(--head)}
+.next b{display:block;font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#8a5a00}
+.qs-slot{margin-top:22px}
+.qs-slot .panel{background:linear-gradient(180deg,#f6f4ff,#fff 70%)}
+
+.cards{display:grid;gap:16px;margin-top:26px}
+@media (min-width:760px){.cards{grid-template-columns:1fr 1fr}}
+.pc{display:flex;flex-direction:column}
+.pc-top{display:flex;gap:12px;align-items:flex-start}
+.pc-top div{flex:1;min-width:0}
+.pc-top h2{font-size:17px;line-height:1.25;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.pc-top p{font-size:13.5px;line-height:1.4;color:var(--soft)}
+.pc-pts{flex:none;font-size:22px;line-height:1;font-weight:650;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
+.pc-pts small{font-size:13px;font-weight:500;color:var(--soft)}
+.pc-pts.na{font-size:13px;font-weight:600;line-height:1.3;text-align:right;color:var(--soft)}
+.pc-bar{height:7px;margin-top:14px;border-radius:999px;background:var(--bg-2);overflow:hidden}
+.pc-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent-hi),var(--accent))}
+.items{display:grid;margin-top:10px}
+.items li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:0 10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.45}
+.items li:last-child{border-bottom:0}
+.mk{grid-row:1/4;display:grid;place-items:center;width:22px;height:22px;margin-top:1px;border-radius:50%;font-size:12px;font-weight:700;line-height:1;color:#fff}
+.mk svg{width:13px;height:13px}
+.mk.ok{background:var(--top)}.mk.no{background:var(--low)}.mk.part{background:var(--mid);color:#2c1c00}.mk.unk{background:#ebebef;color:var(--ink-2)}
+.it-l{font-weight:600;color:var(--head)}
+.it-have{color:var(--text)}
+.self{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--bg-2);font-size:11.5px;font-weight:600;vertical-align:1px;color:var(--soft)}
+.it-fix{margin-top:2px;font-size:13.5px;color:var(--ink-2)}
+.ev{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:13.5px}
+.ev summary{cursor:pointer;font-weight:600;color:var(--accent-ink)}
+.ev ul{display:grid;gap:6px;margin-top:8px;padding-left:16px;list-style:disc;color:var(--text)}
+.pc .grid49{width:min(100%,210px);margin-top:12px}
+.pc-map{margin-top:10px;font-size:13.5px}
+
+.how{margin-top:18px;padding:16px 18px;border-radius:16px;background:var(--bg-2);font-size:14px}
+.how summary{cursor:pointer;font-weight:600;color:var(--head)}
+.how ul{display:grid;gap:6px;margin-top:10px;padding-left:18px;list-style:disc}
+
+/* ---------- Ross's video and the calendar: shown while the checks run and under the result ---------- */
+.after{display:grid;gap:18px;padding-top:clamp(30px,5vw,56px);padding-bottom:clamp(60px,9vw,110px)}
+@media (min-width:960px){.after{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}}
+.vid{position:relative;overflow:hidden;aspect-ratio:16/9;margin-top:14px;border-radius:16px;background:#1f1e24}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vid-play{position:absolute;inset:0;display:grid;place-items:center;width:100%;background:radial-gradient(60% 60% at 50% 50%,rgba(108,92,242,.35),rgba(31,30,36,0))}
+.vid-play span{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:#fff;color:var(--accent-ink);box-shadow:0 10px 30px -8px rgba(0,0,0,.5)}
+.vid-play svg{width:26px;height:26px;margin-left:4px}
+.vid-soon{display:flex;gap:14px;align-items:center;margin-top:14px;padding:16px;border-radius:16px;background:var(--bg-2);font-size:14.5px;line-height:1.5;color:var(--head)}
+.vid-soon img{flex:none;width:56px;height:56px;border-radius:14px;object-fit:cover;background:#eceae6}
+.book{background:linear-gradient(180deg,#f6f4ff,#fff 70%)}
+.tag{font-family:var(--disp);font-size:clamp(1.15rem,1.05rem + .5vw,1.35rem);line-height:1.3;font-weight:600;letter-spacing:-.025em;color:var(--ink);text-wrap:balance}
+.cta-who{display:flex;align-items:center;gap:12px;margin-top:16px}
+.cta-who img{flex:none;width:52px;height:52px;border-radius:14px;object-fit:cover;background:#eceae6;box-shadow:0 0 0 1px rgba(18,18,40,.08),0 8px 18px -8px rgba(40,25,130,.45)}
+.cta-who b{display:block;font-size:17px;line-height:1.25;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.cta-who span{display:block;font-size:13.5px;color:var(--soft)}
+.book p.p-p{margin-top:12px}
+.book .btn{width:100%;margin-top:16px}
+.cal{margin-top:16px}
+.cal iframe{display:block;width:100%;height:560px;border:0;border-radius:14px;background:#fff}
+.booked{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--good-50);font-size:14.5px;line-height:1.5;color:#14532d}
+.cta-txt{margin-top:12px;font-size:14px;text-align:center}
+.cta-txt a{color:var(--accent-ink);font-weight:600;white-space:nowrap}
+.cta-txt a:hover{text-decoration:underline}
+.again{margin-top:22px}
+
+/* On phones the booking button stays at the bottom of the screen once the checks start */
+.bar-book{position:fixed;z-index:20;left:0;right:0;bottom:0;padding:10px var(--gut) calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);box-shadow:0 -1px 0 var(--line),0 -10px 24px -18px rgba(18,18,40,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bar-book .btn{width:100%}
+@media (min-width:900px){.bar-book{display:none}}
+body.has-bar{padding-bottom:76px}
+@media (min-width:900px){body.has-bar{padding-bottom:0}}
+
+.foot{border-top:1px solid var(--line);padding:22px 0;font-size:13.5px;color:var(--soft)}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:8px 20px}
+.foot a:hover{color:var(--ink)}
+
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+<!-- META_PIXEL -->
+</head>
+<body>
+<header class="wrap top">
+  <a class="logo" href="/" aria-label="Rank with Ross home page"><span class="mark" aria-hidden="true"></span>Rank with Ross</a>
+</header>
+
+<main class="wrap">
+  <!-- 1. The first screen: find your business, then first name and mobile -->
+  <section class="hero" data-hero>
+    <div class="hero-tx">
+      <p class="eyebrow">Free check for tradies</p>
+      <h1 class="h1">Where could your business be <b>leaking leads?</b></h1>
+      <p class="lead">Find your business on Google and see how easy it is for local customers to find you, trust you and get in touch.</p>
+    </div>
+
+    <div class="hero-form stage">
+      <div class="card">
+        <p class="err" role="alert" hidden></p>
+        <form class="sf" method="post" action="/free-scan" novalidate>
+          <!-- Step 1: the business. As they type, the Google profiles that match show under the box. -->
+          <div data-step1>
+            <label class="f-l f-big" for="biz">Find your business on Google</label>
+            <div class="ac">
+              <input class="f-i" id="biz" name="business" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="120" placeholder="Your business name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="biz-list" aria-describedby="biz-hint">
+              <span class="ac-spin" data-biz-spin aria-hidden="true" hidden></span>
+              <div class="ac-list" id="biz-list" role="listbox" aria-label="Businesses on Google Maps" hidden></div>
+            </div>
+            <span class="f-h" id="biz-hint">Tap your business when it shows up. Can’t see it? Add your suburb.</span>
+            <span class="sr" role="status" data-biz-status></span>
+            <button class="btn btn-pri go" type="button" data-find>Find my business</button>
+          </div>
+
+          <!-- "Which one is yours?" -->
+          <div data-pick hidden>
+            <h2 class="pick-h" tabindex="-1">Which one is yours?</h2>
+            <p class="pick-p">Tap your business.</p>
+            <div class="opts"></div>
+            <button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>None of these</button>
+          </div>
+
+          <!-- Step 2: who to send it to -->
+          <div data-step2 hidden>
+            <div class="chosen">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div><b data-c-name tabindex="-1"></b><span data-c-where></span></div>
+              <button type="button" data-change>Change</button>
+            </div>
+            <!-- Only for a business that hides its address on Google: its checks start from the suburb they're based in. -->
+            <label class="f" data-suburb-field hidden><span class="f-l">Which suburb are you based in?</span><input class="f-i" name="suburb" autocomplete="address-level2" autocapitalize="words" maxlength="60" placeholder="Your suburb"><span class="f-h">Your Google profile hides your address, so we check from your suburb.</span></label>
+            <div class="two">
+              <label class="f"><span class="f-l">First name</span><input class="f-i" name="first" autocomplete="given-name" maxlength="40"></label>
+              <label class="f"><span class="f-l">Mobile number</span><input class="f-i" type="tel" name="mobile" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="0400 123 456"></label>
+            </div>
+            <label class="opt-in"><input type="checkbox" name="marketing" value="yes"><span>__MARKETING__</span></label>
+            <input type="hidden" name="cid"><input type="hidden" name="asked">
+            <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+            <button class="btn btn-pri go" type="submit" data-go>Check my business for free</button>
+            <p class="small">__CONSENT__ <a href="/privacy#free-scan">Privacy</a></p>
+          </div>
+        </form>
+        <noscript><p class="small">This check needs JavaScript. Or text Ross on 0400 369 865 and he will run it for you.</p></noscript>
+      </div>
+    </div>
+
+    <div class="hero-more">
+      <p class="four-h">We check the 4 things a customer meets before they call you:</p>
+      <ul class="four">
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg></span>Website and follow-up</li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>Google Maps</li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg></span>Reviews</li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg></span>AI answers</li>
+      </ul>
+      <ul class="ticks">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Free. No card.</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Real checks, done while you wait</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>See what to fix first</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2. The checks, while they run -->
+  <section class="scan" data-scan hidden>
+    <p class="eyebrow">Your free check</p>
+    <h1 class="res-h" data-scan-h tabindex="-1">Loading your check…</h1>
+    <p class="res-sub" data-scan-sub></p>
+    <div class="scan-grid">
+      <div class="panel" data-run>
+        <ol class="steps" aria-live="polite">
+          <li data-p="site"><span class="st"></span><b>Website and follow-up</b><em></em></li>
+          <li data-p="google"><span class="st"></span><b>Google Maps</b><em></em></li>
+          <li data-p="reviews"><span class="st"></span><b>Reviews</b><em></em></li>
+          <li data-p="ai"><span class="st"></span><b>AI answers</b><em></em></li>
+        </ol>
+        <div class="grid49" data-grid aria-hidden="true"></div>
+        <p class="when" data-scan-when>Keep this page open. It fills in as we go.</p>
+      </div>
+      <!-- Today's limit was reached: no checks run, Ross sends the result -->
+      <div class="panel" data-capped hidden>
+        <h2 class="p-h" tabindex="-1">You’re on the list.</h2>
+        <p class="p-p">Lots of people ran the check today, so new checks are paused until tomorrow. Ross has your details and will send you your results.</p>
+      </div>
+      <div data-qs-home></div>
+    </div>
+  </section>
+
+  <!-- The two questions only they can answer. Moved under the score if they haven't answered by then. -->
+  <div class="panel" data-qs hidden>
+    <h2 class="p-h">Two quick questions</h2>
+    <p class="p-p">We can’t see these from outside, so we ask.</p>
+    <div class="q" data-q="missedCall">
+      <p class="q-l" id="q-missed">When you miss a call, does the caller get a text back straight away?</p>
+      <div class="yn" role="group" aria-labelledby="q-missed"><button type="button" data-a="yes" aria-pressed="false">Yes</button><button type="button" data-a="no" aria-pressed="false">No</button></div>
+    </div>
+    <div class="q" data-q="quote">
+      <p class="q-l" id="q-quote">Do you follow up every quote you send?</p>
+      <div class="yn" role="group" aria-labelledby="q-quote"><button type="button" data-a="yes" aria-pressed="false">Yes, always</button><button type="button" data-a="no" aria-pressed="false">Not always</button></div>
+    </div>
+    <p class="saved" role="status" data-saved></p>
+  </div>
+
+  <!-- 3. The result -->
+  <section class="out" data-out hidden>
+    <div class="out-top">
+      <!-- A bucket filled to the score. Drips only show when a line we checked lost points. -->
+      <svg class="bucket" data-bucket viewBox="0 0 200 236" role="img" aria-labelledby="bucket-t">
+        <title id="bucket-t">A bucket</title>
+        <defs>
+          <clipPath id="bucket-in"><path d="M38 52 L162 52 L148 196 Q147 204 139 204 L61 204 Q53 204 52 196 Z"/></clipPath>
+          <linearGradient id="bucket-w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8476f7"/><stop offset="1" stop-color="#5a49e6"/></linearGradient>
+        </defs>
+        <path d="M44 54 C 44 -2, 156 -2, 156 54" fill="none" stroke="#c9c6e6" stroke-width="6" stroke-linecap="round"/>
+        <path d="M38 52 L162 52 L148 196 Q147 204 139 204 L61 204 Q53 204 52 196 Z" fill="#f2f0fe"/>
+        <g clip-path="url(#bucket-in)"><g class="water" data-water style="transform:translateY(152px)"><path d="M20 52 Q 45 45 70 52 T 120 52 T 170 52 T 220 52 V 260 H 20 Z" fill="url(#bucket-w)"/></g></g>
+        <path d="M38 52 L52 196 Q53 204 61 204 L139 204 Q147 204 148 196 L162 52" fill="none" stroke="#25272e" stroke-width="5" stroke-linejoin="round"/>
+        <ellipse cx="100" cy="52" rx="62" ry="8" fill="none" stroke="#25272e" stroke-width="5"/>
+        <g data-leaks></g>
+      </svg>
+      <div>
+        <p class="eyebrow">Your Tradie Growth Score</p>
+        <h1 class="res-h" data-out-h tabindex="-1"></h1>
+        <p class="lead" data-verdict></p>
+        <p class="next" data-next hidden></p>
+      </div>
+    </div>
+    <div class="qs-slot" data-qs-slot></div>
+    <div class="cards" data-cards></div>
+    <details class="how">
+      <summary>How we score</summary>
+      <ul>
+        <li>This score is ours, not Google’s. It’s a snapshot of what we found today.</li>
+        <li>There are 4 parts, worth 25 points each. The total is rounded once, at the end.</li>
+        <li>Anything we couldn’t check is left out, never counted as 0. You only get a score out of 100 when every part was checked.</li>
+        <li>The score isn’t the share of work you’re losing. It shows where it’s easier or harder for customers to find you, trust you and get in touch.</li>
+        <li data-how-round hidden>Each part is rounded on its own, so the parts can add up to 1 more or less than the total.</li>
+        <li data-version></li>
+      </ul>
+    </details>
+    <p class="when" data-out-when></p>
+    <button class="btn btn-sec btn-sm again" type="button" data-again>Check another business</button>
+  </section>
+
+  <!-- 4. Ross's video and the calendar: under the checks while they run, and under the result -->
+  <div class="after" data-after hidden>
+    <section class="panel">
+      <h2 class="p-h">Watch Ross explain how to plug the leaks in 3 minutes.</h2>
+      <div class="vid" data-video data-loom="__LOOM__" hidden>
+        <button class="vid-play" type="button" data-play aria-label="Play Ross’s video"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></span></button>
+      </div>
+      <p class="vid-soon" data-video-soon hidden><img src="__ROSS_PHOTO__" alt="" width="56" height="56" decoding="async"><span>Ross is still recording this video. Until it’s here, book a call and he’ll walk you through your results himself.</span></p>
+    </section>
+
+    <section class="panel book" id="book">
+      <p class="tag">You’ve got the tools to do the work. We’ve got the tools to help you win it.</p>
+      <p class="cta-who"><img src="__ROSS_PHOTO__" alt="" width="52" height="52" decoding="async"><span><b>Book a free 15 minute call with Ross</b><span>No cost. No obligation.</span></span></p>
+      <p class="p-p">I’m a tradie too. I use these same checks on my own business, Perth Solar Panel Cleaners. On the call I’ll show you what I’d fix first.</p>
+      <button class="btn btn-pri" type="button" data-book>Book a call with Ross</button>
+      <div class="cal" data-cal hidden><iframe title="Pick a time for your call with Ross" data-frame loading="lazy"></iframe></div>
+      <p class="err" data-cal-fail hidden>The calendar didn’t load. Text Ross on <a class="link" href="sms:+61400369865">0400 369 865</a> to pick a time.</p>
+      <p class="booked" role="status" data-booked hidden>You’re booked. Check your email for the time and the Google Meet link.</p>
+      <p class="cta-txt">Or text Ross: <a href="sms:+61400369865">0400 369 865</a></p>
+    </section>
+  </div>
+</main>
+
+<div class="bar-book" data-bar hidden><a class="btn btn-pri" href="#book" data-book-bar>Book a call with Ross</a></div>
+
+<footer class="foot">
+  <div class="wrap"><span>© 2026 Rank with Ross</span><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+</footer>
+
+<script>
+// The free check. Step 1 finds the business: as they type, the page asks /free-scan (intent=find) for the Google
+// profiles that match; "Find my business" shows them as a list to tap. Step 2 asks for a first name and mobile and
+// posts intent=start: the answer is "running" (the checks have started), "pick" (tap yours), "suburb" (the business
+// hides its address: which suburb?), "capped" (today's limit: Ross sends it) or an error. While the checks run the page
+// asks intent=status every 2 seconds and shows each part as it finishes, then the score. The scan's token stays in
+// this browser (never in a link), so a refresh shows the same scan.
+// Meta hears: Lead on the press of "Check my business for free" (once a visit, like the map check), and a few steps
+// after it, with no name, phone, business or score.
+(function () {
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var KEY = 'rwr-free-scan', SPOTS = 49, SLOW_MS = 6 * 60000;
+  var GENERIC = 'Something went wrong. Please try again, or text Ross on 0400 369 865.';
+  var hero = $('[data-hero]'), scanEl = $('[data-scan]'), outEl = $('[data-out]'), after = $('[data-after]'), bar = $('[data-bar]');
+  var err = $('.err'), form = $('.sf'), step1 = $('[data-step1]'), step2 = $('[data-step2]'), pick = $('[data-pick]'), opts = pick.querySelector('.opts');
+  var findBtn = $('[data-find]'), go = $('[data-go]');
+  var biz = form.elements.business, cidEl = form.elements.cid, askedEl = form.elements.asked, subEl = form.elements.suburb, subField = $('[data-suburb-field]');
+  var token = null, busy = false, timer = null, since = 0, view = null, told = {}, shown = '';
+  var TZ = '';
+  try { TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { TZ = ''; }
+
+  function keep(t) {
+    token = t || null;
+    try { if (token) localStorage.setItem(KEY, token); else localStorage.removeItem(KEY); } catch (e) { /* storage blocked: a refresh starts again */ }
+  }
+  // Meta hears each step once a visit, with nothing about the person or the business.
+  function meta(kind, name, data) {
+    if (told[name] || typeof window.fbq !== 'function') return;
+    told[name] = true;
+    window.fbq(kind, name, data || {});
+  }
+  function send(fields) {
+    var body = fields instanceof URLSearchParams ? fields : new URLSearchParams(fields);
+    return fetch('/free-scan', { method: 'POST', body: body, headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { return r.status === 204 ? { status: 204, out: null } : r.json().then(function (out) { return { status: r.status, out: out }; }); });
+  }
+  function post(fields) { return send(fields).then(function (x) { return x.out; }); }
+  // The ad's tags and the site that sent them go with the form (the map check and booking page do the same).
+  function withAd(fields) {
+    var body = new URLSearchParams(fields), q = new URLSearchParams(location.search);
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) { if (q.get(k)) body.set(k, q.get(k).slice(0, 200)); });
+    if (q.get('fbclid')) body.set('fb', '1');
+    if (document.referrer) body.set('ref', document.referrer.slice(0, 300));
+    return body;
+  }
+  function showErr(msg, at) {
+    var box = at || err;
+    box.textContent = '';
+    box.hidden = !msg;
+    if (msg) setTimeout(function () { box.textContent = msg; }, 30);
+  }
+  function setBusy(btn, on, words) {
+    busy = on;
+    if (on) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('data-was', btn.textContent); btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + words; }
+    else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.getAttribute('data-was') || btn.textContent; }
+  }
+  /** "4.8 stars from 37 reviews · Plumber", as far as Google has them. */
+  function about(c) {
+    var bits = [];
+    if (c.rating != null) bits.push(c.rating + ' stars' + (c.reviews != null ? ' from ' + c.reviews + (c.reviews === 1 ? ' review' : ' reviews') : ''));
+    if (c.category) bits.push(c.category);
+    return bits;
+  }
+  function stage(name) {
+    hero.hidden = name !== 'form';
+    scanEl.hidden = name !== 'scan';
+    outEl.hidden = name !== 'out';
+    after.hidden = name === 'form';
+    bar.hidden = name === 'form' || (view && view.booked);
+    document.body.classList.toggle('has-bar', !bar.hidden);
+    if (name !== shown) {
+      shown = name;
+      window.scrollTo(0, 0);
+      var head = name === 'scan' ? $('[data-scan-h]') : name === 'out' ? $('[data-out-h]') : null;
+      if (head) head.focus({ preventScroll: true });
+    }
+  }
+
+  // ---------- Step 1: the business box ----------
+
+  var listEl = $('#biz-list'), spinEl = $('[data-biz-spin]'), statusEl = $('[data-biz-status]');
+  var seq = 0, typing = null, found = [], foundFor = '', active = -1;
+
+  function closeList() {
+    listEl.hidden = true;
+    listEl.parentNode.classList.remove('open');
+    active = -1;
+    biz.setAttribute('aria-expanded', 'false');
+    biz.removeAttribute('aria-activedescendant');
+  }
+  function markRow(i) {
+    var rows = all('.ac-o', listEl);
+    rows.forEach(function (o, n) { o.setAttribute('aria-selected', n === i ? 'true' : 'false'); });
+    active = i;
+    if (rows[i]) biz.setAttribute('aria-activedescendant', rows[i].id); else biz.removeAttribute('aria-activedescendant');
+  }
+  // On a phone the keyboard covers the bottom half: move the box up so the list can be seen.
+  function reveal() {
+    var vv = window.visualViewport, bottom = vv ? vv.height + vv.offsetTop : window.innerHeight;
+    var over = listEl.getBoundingClientRect().bottom - bottom + 12, room = biz.parentNode.getBoundingClientRect().top - 40;
+    if (over > 0 && room > 0) window.scrollBy(0, Math.min(over, room));
+  }
+  function openList(list, typed) {
+    found = list.slice(0, 6);
+    foundFor = typed;
+    listEl.innerHTML = '';
+    found.forEach(function (c, i) {
+      var o = el('div', 'ac-o');
+      o.id = 'biz-o' + i;
+      o.setAttribute('role', 'option');
+      o.setAttribute('aria-selected', 'false');
+      o.appendChild(el('b', '', c.name));
+      o.appendChild(el('span', '', c.address || 'No street address on Google'));
+      if (about(c).length) o.appendChild(el('span', '', about(c).join(' · ')));
+      o.addEventListener('mousedown', function (e) { e.preventDefault(); }); // the box keeps the cursor, so the tap lands
+      o.addEventListener('click', function () { choose(c, typed); });
+      listEl.appendChild(o);
+    });
+    listEl.appendChild(el('p', found.length ? 'ac-by' : 'ac-none', found.length ? 'From Google Maps' : 'No match yet. Keep typing, or add your suburb.'));
+    listEl.hidden = false;
+    listEl.parentNode.classList.add('open');
+    active = -1;
+    biz.setAttribute('aria-expanded', 'true');
+    biz.removeAttribute('aria-activedescendant');
+    statusEl.textContent = found.length ? found.length + (found.length === 1 ? ' business' : ' businesses') + ' on Google Maps. Tap yours.' : 'No match yet.';
+    reveal();
+  }
+  biz.addEventListener('input', function () {
+    clearTimeout(typing);
+    biz.removeAttribute('aria-invalid');
+    var mine = ++seq, typed = biz.value.trim();
+    if (typed.length < 3) { spinEl.hidden = true; closeList(); return; }
+    typing = setTimeout(function () {
+      spinEl.hidden = false;
+      post({ intent: 'find', q: typed, tz: TZ })
+        .then(function (out) { if (mine === seq && out && out.ok && document.activeElement === biz) openList(out.list || [], typed); })
+        .catch(function () { /* no list: "Find my business" still finds them */ })
+        .then(function () { if (mine === seq) spinEl.hidden = true; });
+    }, 300);
+  });
+  biz.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!listEl.hidden && found.length) choose(found[active < 0 ? 0 : active], foundFor);
+      else findBtn.click();
+      return;
+    }
+    if (listEl.hidden || !found.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      markRow((active + (e.key === 'ArrowDown' ? 1 : found.length - (active < 0 ? 0 : 1))) % found.length);
+    } else if (e.key === 'Escape') {
+      closeList();
+    }
+  });
+  biz.addEventListener('blur', function () {
+    seq++;
+    spinEl.hidden = true;
+    clearTimeout(typing);
+    setTimeout(function () { if (document.activeElement !== biz) closeList(); }, 150); // a tap on the list lands first
+  });
+
+  // "Find my business": the list as big buttons, or what to do when Google has nothing.
+  findBtn.addEventListener('click', function () {
+    if (busy) return;
+    var typed = biz.value.trim();
+    showErr('');
+    closeList();
+    if (typed.length < 3) {
+      biz.setAttribute('aria-invalid', 'true');
+      biz.focus();
+      return showErr('Please type your business name, as it shows on Google.');
+    }
+    if (found.length && foundFor === typed) return showPick(found, typed, false);
+    seq++;
+    setBusy(findBtn, true, 'Finding your business…');
+    post({ intent: 'find', q: typed, tz: TZ })
+      .then(function (out) {
+        if (!out || !out.ok) return showErr((out && out.error) || GENERIC);
+        found = (out.list || []).slice(0, 6);
+        foundFor = typed;
+        if (!found.length) return showErr('We couldn’t find that on Google Maps. Check the spelling, or add your suburb. Not on Google Maps yet? Text Ross on 0400 369 865.');
+        showPick(found, typed, false);
+      })
+      .catch(function () { showErr(GENERIC); })
+      .then(function () { setBusy(findBtn, false); });
+  });
+
+  // ---------- "Which one is yours?" ----------
+
+  // fromServer: the list came back from "Check my business for free" (they didn't tap one): a tap tells the server.
+  var pickFrom = '', sentQuery = '', sentCid = '', sentAsked = '';
+  function showPick(list, typed, fromServer) {
+    pickFrom = typed;
+    opts.innerHTML = '';
+    pick.querySelector('.pick-h').textContent = list.length === 1 ? 'Is this your business?' : 'Which one is yours?';
+    list.forEach(function (c) {
+      var b = el('button', 'opt');
+      b.type = 'button';
+      b.appendChild(el('b', '', c.name));
+      b.appendChild(el('span', '', c.address || 'No street address on Google'));
+      if (about(c).length) b.appendChild(el('span', '', about(c).join(' · ')));
+      b.addEventListener('click', function () {
+        if (busy) return;
+        if (!fromServer || !c.address) return choose(c, typed); // a hidden address needs their suburb first
+        showErr('');
+        busy = true;
+        all('.opt', opts).forEach(function (o) { o.setAttribute('aria-disabled', 'true'); });
+        send({ intent: 'pick', token: token || '', cid: c.cid }).then(function (x) { started(x.out); }).catch(function () { showErr(GENERIC); }).then(function () {
+          busy = false;
+          all('.opt', opts).forEach(function (o) { o.removeAttribute('aria-disabled'); });
+        });
+      });
+      opts.appendChild(b);
+    });
+    step1.hidden = true;
+    step2.hidden = true;
+    pick.hidden = false;
+    pick.querySelector('.pick-h').focus();
+  }
+  $('[data-back]').addEventListener('click', function () { showErr(''); toStep1(); });
+
+  // ---------- Step 2: first name and mobile ----------
+
+  function choose(c, typed) {
+    closeList();
+    biz.value = c.name;
+    cidEl.value = c.cid;
+    askedEl.value = typed || foundFor;
+    $('[data-c-name]').textContent = c.name;
+    $('[data-c-where]').textContent = [c.address || 'No street address on Google'].concat(about(c)).join(' · ');
+    subField.hidden = Boolean(c.address);
+    subEl.removeAttribute('aria-invalid');
+    step1.hidden = true;
+    pick.hidden = true;
+    step2.hidden = false;
+    statusEl.textContent = c.name + ' picked.';
+    meta('trackCustom', 'FreeScanProfile');
+    var first = form.elements.first;
+    (!c.address && !subEl.value ? subEl : !first.value ? first : form.elements.mobile).focus();
+  }
+  function toStep1() {
+    cidEl.value = '';
+    askedEl.value = '';
+    subField.hidden = true;
+    pick.hidden = true;
+    step2.hidden = true;
+    step1.hidden = false;
+    biz.focus();
+  }
+  $('[data-change]').addEventListener('click', function () { showErr(''); toStep1(); biz.select(); });
+
+  function mobileOk(v) {
+    var d = String(v || '').replace(/[\s().-]/g, '');
+    return /^(\+?61|0)?4\d{8}$/.test(d);
+  }
+  function invalid(input, msg) {
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+    showErr(msg);
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy || step2.hidden) return;
+    showErr('');
+    all('.f-i', form).forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    var f = form.elements;
+    if (!subField.hidden && !subEl.value.trim()) return invalid(subEl, 'Your Google profile hides your address. Please type the suburb you’re based in.');
+    if (!f.first.value.trim()) return invalid(f.first, 'Please type your first name.');
+    if (!mobileOk(f.mobile.value)) return invalid(f.mobile, 'Please type an Australian mobile number, like 0400 123 456.');
+    meta('track', 'Lead', { content_name: 'free scan' });
+    setBusy(go, true, 'Starting your check…');
+    var body = withAd({ intent: 'start' });
+    ['first', 'mobile', 'business', 'cid', 'asked', 'website'].forEach(function (k) { body.set(k, f[k].value); });
+    body.set('suburb', subField.hidden ? '' : subEl.value);
+    body.set('marketing', f.marketing.checked ? 'yes' : '');
+    body.set('tz', TZ);
+    sentQuery = biz.value.trim(); sentCid = cidEl.value; sentAsked = askedEl.value;
+    post(body).then(started).catch(function () { showErr(GENERIC); }).then(function () { setBusy(go, false); });
+  });
+
+  function started(out) {
+    if (!out || !out.ok) {
+      var names = { name: 'first', phone: 'mobile', suburb: 'suburb' };
+      if (out && out.field === 'business') { toStep1(); biz.setAttribute('aria-invalid', 'true'); }
+      else if (out && out.field && names[out.field] && form.elements[names[out.field]]) {
+        if (step2.hidden) { step2.hidden = false; pick.hidden = true; step1.hidden = true; }
+        form.elements[names[out.field]].setAttribute('aria-invalid', 'true');
+        form.elements[names[out.field]].focus();
+      }
+      return showErr((out && out.error) || GENERIC);
+    }
+    if (out.token) keep(out.token);
+    if (out.state === 'pick') return showPick(out.candidates || [], sentQuery, true);
+    if (out.state === 'suburb') {
+      choose(out.business, sentCid === out.business.cid ? sentAsked : sentQuery);
+      return;
+    }
+    // running, or capped (today's limit: Ross sends it)
+    since = Date.now();
+    stage('scan');
+    $('[data-scan-h]').textContent = 'Checking ' + biz.value.trim() + '…';
+    poll(300);
+  }
+
+  // ---------- While the checks run ----------
+
+  function makeGrid(box) {
+    box.innerHTML = '';
+    for (var i = 0; i < SPOTS; i++) box.appendChild(el('i', i === 24 ? 'me' : ''));
+    return box;
+  }
+  makeGrid($('[data-grid]'));
+  function paint(box, ranks) {
+    all('i', box).forEach(function (d, i) {
+      var r = ranks[i];
+      d.className = (r == null ? '' : r === -1 ? 'f' : r === 0 ? 'o' : r <= 3 ? 't' : r <= 10 ? 'm' : 'l') + (i === 24 ? ' me' : '');
+    });
+  }
+  var STEP_WORDS = {
+    site: { waiting: 'Waiting', checking: 'Opening your website…', done: 'Done', unavailable: 'We couldn’t check this part' },
+    google: { waiting: 'Waiting', checking: 'Searching Google Maps from 49 spots…', done: 'Done', unavailable: 'We couldn’t finish this part' },
+    reviews: { waiting: 'Waiting', checking: 'Comparing with businesses near you…', done: 'Done', unavailable: 'We couldn’t compare this part' },
+    ai: { waiting: 'Waiting', checking: 'Asking ChatGPT, Gemini and Google’s AI…', done: 'Done', unavailable: 'We couldn’t check this part' },
+  };
+  var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var DASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+  function renderScan(s) {
+    var b = s.business;
+    $('[data-scan-h]').textContent = 'Checking ' + (b ? b.name : 'your business') + '…';
+    $('[data-scan-sub]').textContent = b && b.address ? b.address : '';
+    var capped = s.status === 'capped';
+    $('[data-run]').hidden = capped;
+    $('[data-capped]').hidden = !capped;
+    if (capped) return;
+    var p = s.progress;
+    ['site', 'google', 'reviews', 'ai'].forEach(function (k) {
+      var row = $('[data-p="' + k + '"]'), st = p[k], dot = row.querySelector('.st');
+      dot.className = 'st ' + st;
+      dot.innerHTML = st === 'done' ? TICK : st === 'unavailable' ? DASH : '';
+      var words = STEP_WORDS[k][st];
+      if (k === 'google' && st === 'checking' && p.spotsDone) words = 'Spot ' + Math.min(p.spotsDone + 1, p.spots) + ' of ' + p.spots + '…';
+      row.querySelector('em').textContent = words;
+    });
+    paint($('[data-grid]'), s.ranks || []);
+    $('[data-scan-when]').textContent = Date.now() - since > SLOW_MS
+      ? 'This is taking longer than usual. You can leave this page open, or come back later on this phone: your results will be here. Ross has your details too.'
+      : 'Keep this page open. It fills in as we go.';
+  }
+
+  // ---------- The two questions ----------
+
+  var qs = $('[data-qs]');
+  function showAnswers(a) {
+    [['missedCall', a.missedCall], ['quote', a.quoteFollowUp]].forEach(function (x) {
+      all('[data-q="' + x[0] + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-a') === x[1] ? 'true' : 'false'); });
+    });
+  }
+  all('.yn button', qs).forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!token) return;
+      var which = b.parentNode.parentNode.getAttribute('data-q'), fields = { intent: 'answers', token: token };
+      fields[which] = b.getAttribute('data-a');
+      all('button', b.parentNode).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      $('[data-saved]').textContent = '';
+      post(fields).then(function (out) {
+        if (out && out.ok) { $('[data-saved]').textContent = 'Saved.'; render(out.scan); }
+        else $('[data-saved]').textContent = (out && out.error) || GENERIC;
+      }).catch(function () { $('[data-saved]').textContent = GENERIC; });
+    });
+  });
+
+  // ---------- The result ----------
+
+  var HOLES = [[51, 190], [150, 178], [47, 150], [154, 120]];
+  function drawBucket(total, leaks) {
+    var svg = $('[data-bucket]'), top = 204 - 1.52 * total; // the water's top line, 52 (full) to 204 (empty)
+    svg.querySelector('title').textContent = 'A bucket filled ' + total + ' out of 100' + (leaks ? ', with a few leaks' : '');
+    requestAnimationFrame(function () { $('[data-water]').style.transform = 'translateY(' + (top - 52) + 'px)'; });
+    var g = $('[data-leaks]'), html = '';
+    if (leaks) {
+      // Drips only come out of holes under the water line, so the picture matches the score.
+      HOLES.filter(function (h) { return h[1] > top + 4; }).slice(0, 3).forEach(function (h) {
+        html += '<circle cx="' + h[0] + '" cy="' + h[1] + '" r="3.2" fill="#25272e"/>';
+        var x = h[0] < 100 ? h[0] - 5 : h[0] + 5;
+        html += '<path class="drip" d="M' + x + ' ' + (h[1] + 2) + ' q -3.5 6 0 8 q 3.5 -2 0 -8z" fill="#8476f7"/>';
+      });
+    }
+    g.innerHTML = html;
+  }
+  function pts(n) { return Math.round(n); }
+  function itemMark(i) {
+    if (i.points === null) return ['unk', '?'];
+    if (i.points >= i.max - 0.001) return ['ok', TICK];
+    if (i.points <= 0.001) return ['no', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>'];
+    return ['part', '½'];
+  }
+  var MARK_WORDS = { ok: 'Full marks', no: 'No points', part: 'Some points', unk: 'Not checked' };
+  function card(p, s) {
+    var c = el('article', 'panel pc'), top = el('div', 'pc-top'), words = el('div');
+    words.appendChild(el('h2', '', p.title));
+    words.appendChild(el('p', '', p.question));
+    top.appendChild(words);
+    var score = el('b', 'pc-pts' + (p.complete ? '' : ' na'));
+    if (p.complete) { score.textContent = pts(p.points); score.appendChild(el('small', '', '/25')); score.setAttribute('aria-label', pts(p.points) + ' out of 25'); }
+    else score.textContent = 'Not complete';
+    top.appendChild(score);
+    c.appendChild(top);
+    if (p.complete) { var barEl = el('div', 'pc-bar'), fill = el('i'); fill.style.width = (p.points / 25) * 100 + '%'; barEl.setAttribute('aria-hidden', 'true'); barEl.appendChild(fill); c.appendChild(barEl); }
+    var list = el('ul', 'items');
+    p.items.forEach(function (i) {
+      var li = el('li'), m = itemMark(i), mk = el('span', 'mk ' + m[0]);
+      mk.innerHTML = m[1];
+      mk.setAttribute('role', 'img');
+      mk.setAttribute('aria-label', MARK_WORDS[m[0]]);
+      li.appendChild(mk);
+      var l = el('span', 'it-l', i.label);
+      if (i.self) l.appendChild(el('span', 'self', 'You told us'));
+      li.appendChild(l);
+      li.appendChild(el('span', 'it-have', i.have));
+      if (i.fix) li.appendChild(el('span', 'it-fix', i.fix));
+      list.appendChild(li);
+    });
+    c.appendChild(list);
+    if (p.key === 'google' && (s.ranks || []).some(function (r) { return r != null; })) {
+      var grid = makeGrid(el('div', 'grid49'));
+      paint(grid, s.ranks);
+      grid.setAttribute('aria-hidden', 'true');
+      c.appendChild(grid);
+      var key = el('ul', 'key');
+      [['t', 'Top 3'], ['m', '4 to 10'], ['l', '11 to 20'], ['o', 'Not in the top 20']].forEach(function (k) { var li = el('li'); li.appendChild(el('span', 'dot ' + k[0])); li.appendChild(document.createTextNode(k[1])); key.appendChild(li); });
+      c.appendChild(key);
+      var mapLink = el('p', 'pc-map'), a = el('a', 'link', 'See your full Google Maps check');
+      a.href = '/visibility?r=' + encodeURIComponent(s.mapId);
+      a.target = '_blank';
+      a.rel = 'noopener';
+      mapLink.appendChild(a);
+      c.appendChild(mapLink);
+    }
+    if (p.evidence.length) {
+      var ev = el('details', 'ev'), ul = el('ul');
+      ev.appendChild(el('summary', '', 'What we checked'));
+      p.evidence.forEach(function (line) { ul.appendChild(el('li', '', line)); });
+      ev.appendChild(ul);
+      c.appendChild(ev);
+    }
+    return c;
+  }
+  function renderOut(s) {
+    var r = s.result, name = s.business ? s.business.name : 'your business', first = s.firstName || 'there';
+    var full = r.total !== null;
+    $('[data-out-h]').textContent = full ? 'Hey ' + first + ', ' + name + ' scored ' + r.total + '/100.' : 'Hey ' + first + ', here’s what we found for ' + name + '.';
+    $('[data-bucket]').toggleAttribute('hidden', !full); // an SVG has no .hidden property
+    if (full) drawBucket(r.total, r.leaks);
+    $('[data-verdict]').textContent = r.verdict;
+    var next = $('[data-next]');
+    next.hidden = !r.next;
+    if (r.next) { next.innerHTML = ''; next.appendChild(el('b', '', 'Biggest leak: ' + r.next.label)); next.appendChild(document.createTextNode(r.next.fix)); }
+    var slot = $('[data-qs-slot]'), unanswered = !s.answers.missedCall || !s.answers.quoteFollowUp;
+    if (unanswered) { slot.appendChild(qs); qs.hidden = false; }
+    else if (qs.parentNode === slot) qs.hidden = true;
+    var cards = $('[data-cards]');
+    cards.innerHTML = '';
+    r.pillars.forEach(function (p) { cards.appendChild(card(p, s)); });
+    var sum = r.pillars.reduce(function (a, p) { return a + pts(p.points); }, 0);
+    $('[data-how-round]').hidden = !full || sum === r.total;
+    $('[data-version]').textContent = 'Score version ' + r.version + '.';
+    var when = '';
+    try { when = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(s.checkedAt)); } catch (e) { when = ''; }
+    $('[data-out-when]').textContent = (when ? 'Checked ' + when + '. ' : '') + 'Google and the AI tools change their answers through the day, so this is a snapshot.';
+    meta('trackCustom', 'FreeScanResult', { complete: full });
+  }
+
+  function render(s) {
+    view = s;
+    showAnswers(s.answers || {});
+    $('[data-booked]').hidden = !s.booked;
+    if (s.status === 'waiting') { keep(null); stage('form'); toStep1(); return; } // a refresh before they picked: start the form again
+    if (s.status === 'done') { stage('out'); renderOut(s); return; }
+    stage('scan');
+    if (qs.parentNode !== $('[data-qs-home]') && s.status === 'running') $('[data-qs-home]').appendChild(qs);
+    qs.hidden = s.status !== 'running';
+    renderScan(s);
+  }
+
+  function poll(wait) {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (!token) return;
+      send({ intent: 'status', token: token })
+        .then(function (x) {
+          if (x.status === 404) { keep(null); stage('form'); toStep1(); showErr((x.out && x.out.error) || 'We couldn’t find your check. Please start again.'); return; }
+          if (!x.out || !x.out.ok) return poll(4000);
+          render(x.out.scan);
+          if (x.out.scan.status === 'running') poll(2000);
+        })
+        .catch(function () { poll(4000); });
+    }, wait);
+  }
+
+  // ---------- Ross's video ----------
+
+  var vid = $('[data-video]'), loom = vid.getAttribute('data-loom');
+  if (loom && /^https:\/\/www\.loom\.com\/embed\//.test(loom)) {
+    vid.hidden = false;
+    $('[data-play]').addEventListener('click', function () {
+      var f = el('iframe');
+      f.src = loom;
+      f.title = 'Ross’s video';
+      f.allow = 'autoplay; fullscreen; picture-in-picture';
+      f.setAttribute('allowfullscreen', '');
+      vid.innerHTML = '';
+      vid.appendChild(f);
+      if (token) post({ intent: 'event', token: token, step: 'video' }).catch(function () {});
+      meta('track', 'ViewContent', { content_name: 'Ross video' });
+    });
+  } else {
+    $('[data-video-soon]').hidden = false;
+  }
+
+  // ---------- The calendar ----------
+
+  var cal = $('[data-cal]'), frame = $('[data-frame]'), calFail = $('[data-cal-fail]'), calReady = false, calTimer = null;
+  // The calendar keeps the ad's tags, and the scan's map id, so Ross's booking email carries their phone and result.
+  function bookSrc() {
+    var q = new URLSearchParams(location.search), to = new URLSearchParams({ for: 'business', embed: '1' }), any = false;
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'].forEach(function (k) { if (q.get(k)) { to.set(k, q.get(k)); any = true; } });
+    if (!any) { to.set('utm_source', 'free-scan'); to.set('utm_medium', 'tool'); }
+    if (view && view.mapId) to.set('map', view.mapId);
+    return '/book?' + to.toString();
+  }
+  function openBook() {
+    if (!cal.hidden) return;
+    cal.hidden = false;
+    $('[data-book]').hidden = true;
+    frame.src = bookSrc();
+    calTimer = setTimeout(function () { if (!calReady) calFail.hidden = false; }, 15000);
+    if (token) post({ intent: 'event', token: token, step: 'book' }).catch(function () {});
+    meta('trackCustom', 'FreeScanBook');
+  }
+  $('[data-book]').addEventListener('click', openBook);
+  $('[data-book-bar]').addEventListener('click', function () { openBook(); });
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data) return;
+    if (e.data.bookHeight) { calReady = true; clearTimeout(calTimer); calFail.hidden = true; frame.style.height = Math.min(Math.max(e.data.bookHeight, 320), 1400) + 'px'; }
+    // Only after the booking page heard back from the server: the call is in Ross's calendar.
+    if (e.data.booked) {
+      $('[data-booked]').hidden = false;
+      bar.hidden = true;
+      document.body.classList.remove('has-bar');
+      if (view) view.booked = true;
+    }
+  });
+
+  // ---------- Check another business ----------
+
+  $('[data-again]').addEventListener('click', function () {
+    clearTimeout(timer);
+    keep(null);
+    view = null;
+    biz.value = '';
+    found = [];
+    foundFor = '';
+    showErr('');
+    stage('form');
+    toStep1();
+  });
+
+  // ---------- A scan started on this phone before: show it again (never a new one) ----------
+
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) { saved = null; }
+  if (saved && /^[\w-]{20,40}$/.test(saved)) {
+    token = saved;
+    since = Date.now();
+    stage('scan');
+    poll(0);
+  }
+})();
+</script>
+</body>
+</html>

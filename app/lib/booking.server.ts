@@ -163,16 +163,20 @@ export interface BookInput {
   ip: string | null;
 }
 
-/** The free map check a booking came from, if the id is one of ours: their phone and a one-line result for Ross. */
-async function mapCheck(id: unknown): Promise<{ id: string; phone: string; result: string } | null> {
+/**
+ * The free map check a booking came from, if the id is one of ours: their phone and a one-line result for Ross. A map
+ * from the free scan (/free-scan) says so, with the scan's score.
+ */
+async function mapCheck(id: unknown): Promise<{ id: string; phone: string; result: string; business: string; scan: boolean } | null> {
   const s = String(id ?? "");
   if (!/^[a-z0-9]{20,40}$/i.test(s)) return null;
-  const row = await db.heatmapCheck.findUnique({ where: { id: s } }).catch(() => null);
+  const row = await db.heatmapCheck.findUnique({ where: { id: s }, include: { freeScan: { select: { score: true } } } }).catch(() => null);
   if (!row) return null;
   const who = row.business ?? `“${row.query}”`;
   const sum = summarise(publicCheck(row).ranks);
-  const result = row.status === "done" ? `${who}, top 3 in ${sum.top3} of ${sum.checked} spots` : `${who} (no finished map)`;
-  return { id: row.id, phone: row.phone, result };
+  const map = row.status === "done" ? `top 3 in ${sum.top3} of ${sum.checked} spots` : "no finished map";
+  const result = row.freeScan ? `${who}, free scan ${row.freeScan.score !== null ? `${row.freeScan.score}/100` : "not complete"}, ${map}` : `${who}${row.status === "done" ? ", " : " ("}${map}${row.status === "done" ? "" : ")"}`;
+  return { id: row.id, phone: row.phone, result, business: row.business ?? row.query, scan: Boolean(row.freeScan) };
 }
 
 export async function bookCall(input: BookInput, now = new Date()): Promise<{ status: number; result: BookResult }> {
@@ -186,19 +190,20 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
   // A niche page's visitors (brokers, installers, agents, tradies: Ross, 17 Nov 2026) aren't online stores, so /book
   // skips the store questions for them and the booking says which page they came from.
   const niche = bookingNiche(input.niche);
-  if (!/\w\.\w/.test(store)) return fail(400, niche ? BOOK_ERRORS.site : BOOK_ERRORS.store);
+  // Booked from the free map check (Ross, 6 Dec 2026): his map email went out before they picked a time, so the
+  // booking carries their phone and map result, and Ross has it all in one email. We already know their business, so
+  // a website is only asked for, not needed (many tradies have none).
+  const map = await mapCheck(input.map);
+  if (!/\w\.\w/.test(store) && !(niche && map)) return fail(400, niche ? BOOK_ERRORS.site : BOOK_ERRORS.store);
   // Everyone else only sees the times as a Shopify brand selling A$5,000 or more a month, so anything else is refused.
   const sales = niche ? null : fitSales(input.shopify, input.sales);
   if (!niche && !sales) return fail(400, BOOK_ERRORS.questions);
   // A bot filled the hidden field: say yes and book nothing.
   if (String(input.honeypot ?? "").trim()) return { status: 200, result: { ok: true, start, email } };
-  // Booked from the free map check (Ross, 6 Dec 2026): his map email went out before they picked a time, so the
-  // booking carries their phone and map result, and Ross has it all in one email.
-  const map = await mapCheck(input.map);
   const about = niche
-    ? [`Website: ${store}`, ...(map ? [] : [`Business: ${niche.label}`, `From the page: ${SITE}${vslPath(niche.slug)}`])]
+    ? [`Website: ${store || "none given"}`, ...(map ? [] : [`Business: ${niche.label}`, `From the page: ${SITE}${vslPath(niche.slug)}`])]
     : [`Store: ${store}`, "Shopify brand: Yes", `Sells a month: ${sales}`];
-  if (map) about.push(`Phone: ${map.phone}`, `Free map check: ${map.result}`, `Their map: ${SITE}/visibility?r=${map.id}`);
+  if (map) about.push(`Phone: ${map.phone}`, `${map.scan ? "Free scan" : "Free map check"}: ${map.result}`, `Their map: ${SITE}/visibility?r=${map.id}`);
 
   const ip = hashIp(input.ip);
   const dayAgo = now.getTime() - 86_400_000;
@@ -238,9 +243,11 @@ export async function bookCall(input: BookInput, now = new Date()): Promise<{ st
   // Keep the call and the answers for Admin > Calls (Ross, 6 Nov 2026: "please store that information too").
   const ad = input.ad;
   // A niche page's booking keeps the page in place of a sales answer, which Admin > Calls shows as it is.
-  const call = { startsAt: new Date(start), name, email, store, sales: map ? "Map check" : niche ? `${niche.label} page` : String(input.sales) };
+  const call = { startsAt: new Date(start), name, email, store: store || map?.business || "", sales: map ? (map.scan ? "Free scan" : "Map check") : niche ? `${niche.label} page` : String(input.sales) };
   const from = { utmSource: ad?.utmSource ?? null, utmCampaign: ad?.utmCampaign ?? null, utmContent: ad?.utmContent ?? null, referrer: ad?.referrer ?? null };
   await db.callBooking.create({ data: { ...call, ...from } }).catch((err) => console.error("[book] booked, but could not save it for Admin > Calls", err));
+  // A free scan's booking: the scan records that they booked (lib/free-scan.server.ts).
+  if (map?.scan) await db.freeScan.updateMany({ where: { heatmapId: map.id, bookedAt: null }, data: { bookedAt: now } }).catch((err) => console.error("[book] booked, but could not mark the free scan", err));
   if (ad) await saveBooking(ad, niche ? null : String(input.sales), now).catch((err) => console.error("[book] booked, but could not count it for the ad chart", err));
 
   // Tell Ross (Google doesn't email you about events added to your own calendar).

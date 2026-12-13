@@ -24,6 +24,7 @@ import { cleanPhone } from "./giveaway";
 import { adName, type AdTags } from "./book-stats";
 import { SITE } from "./tools/site";
 import { EXTENSION_SOURCE } from "./extension";
+import { FREE_SCAN_CONSENT } from "./free-scan";
 import {
   FIND_ENDPOINT,
   GRID,
@@ -114,6 +115,8 @@ export interface StartInput {
   honeypot?: string | null;
   ad: AdTags;
   ip: string | null;
+  /** The words under the button, when another page uses this check (the free scan at /free-scan has its own). */
+  consent?: string;
 }
 
 // Business lookups per visitor in the last day, in memory (a deploy starts again; the saved-people limit is in the database).
@@ -239,7 +242,7 @@ export async function startCheck(input: StartInput, now = new Date()): Promise<O
     suburb: null,
     error: null,
     emailedAt: null,
-    consentText: HEATMAP_CONSENT,
+    consentText: input.consent ?? HEATMAP_CONSENT,
     utmSource: input.ad.utmSource,
     utmMedium: input.ad.utmMedium,
     utmCampaign: input.ad.utmCampaign,
@@ -631,8 +634,9 @@ export function heatmapNoticeEmail(row: HeatmapCheck): { subject: string; html: 
 /** Email Ross about a check. Throws when the email could not be sent. */
 export async function sendNotice(id: string): Promise<void> {
   const row = await db.heatmapCheck.findUnique({ where: { id } });
-  // A map Ross started himself from his Chrome extension: no email, he's watching it.
-  if (!row || row.utmSource === EXTENSION_SOURCE) return;
+  // A map Ross started himself from his Chrome extension: no email, he's watching it. A free scan's map (/free-scan):
+  // Ross gets one email about the whole scan instead (lib/free-scan.server.ts).
+  if (!row || row.utmSource === EXTENSION_SOURCE || row.consentText === FREE_SCAN_CONSENT) return;
   if (!env.alertEmail || !emailConfigured()) {
     console.warn(`[heatmap] no email sent about ${id}: GEO_ALERT_EMAIL or the email sender isn't set`);
     return;

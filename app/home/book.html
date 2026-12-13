@@ -346,6 +346,12 @@ ul{padding:0;list-style:none}
   var shopify = '', salesEl = document.getElementById('sales'), yesNo = on.querySelectorAll('[data-shopify]'), sent = '', toldMeta = false;
   // From a niche page (Ross, 17 Nov 2026): no store questions, the times show at once.
   var niche = document.body.getAttribute('data-for') || '';
+  // Booked from the free map check or the free scan (/book?for=business&map=<id>): we already know their business,
+  // so the website box is optional (many tradies have none).
+  if (niche && new URLSearchParams(location.search).get('map')) {
+    form.elements.store.required = false;
+    form.elements.store.previousElementSibling.textContent = 'Your website (if you have one)';
+  }
   // Meta's pixel: this page's own, or, in a frame on a niche page (embed), the page around it, which has the pixel
   // and follows the visitor's cookie choice. None when they said No thanks.
   function meta() {
@@ -491,6 +497,9 @@ ul{padding:0;list-style:none}
           done.querySelector('h2').focus();
           // Lead (as before) and Schedule, Meta's own event for a booked appointment, so an ad can aim for booked calls
           if (meta()) { meta()('track', 'Lead', { content_name: 'book a call' }); meta()('track', 'Schedule', { content_name: 'book a call' }); }
+          // In a frame on our own page (the free scan at /free-scan): tell it the call is booked, only now that Google
+          // Calendar said yes.
+          if (window.parent !== window) window.parent.postMessage({ booked: true }, location.origin);
           return;
         }
         if (out && Array.isArray(out.slots)) { slots = out.slots; drawDays(); back(); }
