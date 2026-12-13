@@ -926,6 +926,7 @@ model HeatmapCheck {
   finishedAt  DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  freeScan    FreeScan? // when it was started from the free Tradie Growth Score (rankwithross.com.au/free-scan)
 
   @@index([createdAt])
   @@index([phone, createdAt])
@@ -954,6 +955,41 @@ model ExtLead {
   note      String? // Ross's own words
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
+// The free Tradie Growth Score at rankwithross.com.au/free-scan (Ross's brief, 13 Dec 2026): one row per person who
+// asked for a score. Their first name, mobile, business, ad tags and 49-spot Google Maps check live in the map check it
+// belongs to (HeatmapCheck, deleted with it); this row holds the other checks, their answers and the score.
+// lib/free-scan.ts (rules), lib/free-scan.server.ts (the work). Deleted with its map check, after 24 months.
+model FreeScan {
+  id            String       @id @default(cuid())
+  token         String       @unique // the person's private key to their result: kept in their browser, never in a link
+  heatmapId     String       @unique
+  heatmap       HeatmapCheck @relation(fields: [heatmapId], references: [id], onDelete: Cascade)
+  mobile        String // +614XXXXXXXX
+  marketingOk   Boolean      @default(false) // ticked the optional "tips and offers by text" box
+  marketingText String? // the exact words beside that box, when ticked
+  answers       Json? // what they told us: { missedCall, quoteFollowUp } ("yes" | "no")
+  profile       Json? // their Google profile's website, phone, stars and reviews, or { ok: false }
+  website       Json? // their website: phone-ready, tap to call, a way to ask for a quote (WebsitePart)
+  peers         Json? // reviews of the businesses Google Maps shows first near them (PeersPart)
+  ai            Json? // ChatGPT, Gemini and Google's AI asked about their trade and suburb (AiPart)
+  startedAt     DateTime? // the checks began
+  finishedAt    DateTime? // every check answered (or couldn't be done)
+  score         Int? // out of 100, only when every part was checked
+  pillars       Json? // the score's four parts with what we saw (Result in lib/free-scan.ts)
+  scoreVersion  String?
+  scoredAt      DateTime?
+  bookClickAt   DateTime? // pressed "Book a call with Ross"
+  bookedAt      DateTime? // booked a call (/book with this scan's map)
+  emailedAt     DateTime? // Ross was emailed about it
+  crmStatus     String? // the customer system (GoHighLevel), when switched on: synced | failed
+  crmContactId  String?
+  crmError      String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   @@index([createdAt])
 }

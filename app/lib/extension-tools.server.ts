@@ -272,7 +272,7 @@ export interface AiResult {
 const NamesSchema = z.object({ answers: z.array(z.object({ id: z.string(), names: z.array(z.string()) })) });
 
 /** The businesses each answer recommends, in order. Null when there's no AI to read them. */
-async function namesIn(answers: { id: string; text: string }[]): Promise<Map<string, string[]> | null> {
+export async function namesIn(answers: { id: string; text: string }[]): Promise<Map<string, string[]> | null> {
   if (!aiConfigured() || !answers.length) return null;
   try {
     const out = await askJson({

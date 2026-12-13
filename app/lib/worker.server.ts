@@ -20,6 +20,7 @@ import "./check.server";
 import "./waitlist.server";
 import "./giveaway.server";
 import "./heatmap.server";
+import "./free-scan.server";
 import "./meta-leads.server";
 import "./store-report.server";
 import "./install.server";
@@ -42,7 +43,12 @@ const MAX_CHECKS = 2;
 // their 49 searches run (about 20 seconds), so it never waits behind a store's long scan.
 const MAP_JOB = "heatmap.run";
 const MAX_MAPS = 3;
+// The free Tradie Growth Score (rankwithross.com.au/free-scan): the website, reviews and AI checks run beside each map
+// and wait for the map to pick its search word, so they get their own share too and never hold up a map.
+const SCAN_JOB = "freescan.run";
+const MAX_SCANS = 3;
 let running = 0;
+let runningScans = 0;
 let runningChecks = 0;
 let runningMaps = 0;
 let started = false;
@@ -73,7 +79,7 @@ async function tick() {
   if (draining) return;
   try {
     if (running < MAX_RUNNING) {
-      for (const job of await claimJobs(MAX_RUNNING - running, { notTypes: [CHECK_JOB, MAP_JOB] })) {
+      for (const job of await claimJobs(MAX_RUNNING - running, { notTypes: [CHECK_JOB, MAP_JOB, SCAN_JOB] })) {
         running++;
         runJob(job)
           .catch((err) => console.error(`[worker] job ${job.id} could not be finished:`, (err as Error).message))
@@ -94,6 +100,14 @@ async function tick() {
         runJob(job)
           .catch((err) => console.error(`[worker] job ${job.id} could not be finished:`, (err as Error).message))
           .finally(() => runningMaps--);
+      }
+    }
+    if (runningScans < MAX_SCANS) {
+      for (const job of await claimJobs(MAX_SCANS - runningScans, { types: [SCAN_JOB] })) {
+        runningScans++;
+        runJob(job)
+          .catch((err) => console.error(`[worker] job ${job.id} could not be finished:`, (err as Error).message))
+          .finally(() => runningScans--);
       }
     }
   } catch (err) {
@@ -185,9 +199,9 @@ function drainAndExit(signal: string) {
   if (draining) return;
   draining = true;
   const startedAt = Date.now();
-  console.log(`[worker] ${signal}: finishing ${running + runningChecks + runningMaps} running job(s) before stopping`);
+  console.log(`[worker] ${signal}: finishing ${running + runningChecks + runningMaps + runningScans} running job(s) before stopping`);
   const wait = setInterval(() => {
-    const busy = running + runningChecks + runningMaps;
+    const busy = running + runningChecks + runningMaps + runningScans;
     if (busy === 0 || Date.now() - startedAt > DRAIN_MAX_MS) {
       clearInterval(wait);
       if (busy) console.warn(`[worker] stopping with ${busy} job(s) still running`);

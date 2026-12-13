@@ -136,6 +136,7 @@ import {
   type StartInput,
 } from "../app/lib/heatmap.server";
 import { HEATMAP_CONSENT, HEATMAP_ERRORS } from "../app/lib/heatmap";
+import { FREE_SCAN_CONSENT } from "../app/lib/free-scan";
 
 const NO_AD = { utmSource: null, utmMedium: null, utmCampaign: null, utmContent: null, utmTerm: null, fbclid: false, referrer: null };
 const PSPC = { title: "Perth Solar Panel Cleaners", address: "237 Adelaide Terrace, East Perth WA 6000", latitude: -31.958584, longitude: 115.86664, rating: 5, ratingCount: 37, category: "House cleaning service", cid: "111" };
@@ -674,6 +675,15 @@ describe("Ross's email", () => {
     expect(h.emails[0].html).toContain("They may not have a Google profile yet.");
     expect(h.emails[0].html).not.toContain("<b>Secret</b>");
     expect(h.emails[0].html).not.toContain("Open their map");
+  });
+
+  it("stays quiet about a free scan's map: the free scan emails Ross once about the whole scan", async () => {
+    h.places = { places: [] };
+    await startCheck(input({ business: "Sams Shed", consent: FREE_SCAN_CONSENT }));
+    const id = h.rows[0].id as string;
+    expect(row(id).consentText).toBe(FREE_SCAN_CONSENT);
+    await h.handlers.get("heatmap.notice")!({ payload: { id }, attempts: 1 });
+    expect(h.emails).toHaveLength(0);
   });
 
   it("is tried again by the queue when the email can't be sent", async () => {
